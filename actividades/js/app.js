@@ -65,11 +65,18 @@ function feriadosMapa() {
 }
 
 // --- Dados -------------------------------------------------------------------
+const URL_PUBLICADOS = 'https://lspinhia.github.io/Area-C/data/actividades.json';
+const CHAVE_CACHE_PUBLICADOS = 'actividades-publicados-cache';
+const maisRecente = (a, b) => (!a ? b : !b ? a : (b.actualizado || '') > (a.actualizado || '') ? b : a);
+
 async function carregar() {
   try {
     if (window.__DADOS_EMBUTIDOS__) {
-      // Versão autónoma (ficheiro único): os dados vêm embutidos no HTML.
-      publicados = structuredClone(window.__DADOS_EMBUTIDOS__);
+      // Versão autónoma/instalada: arranca logo com a melhor cópia local (embutida ou a última
+      // descarregada) e actualiza em segundo plano com os dados publicados (ver actualizarOnline).
+      let cache = null;
+      try { cache = JSON.parse(localStorage.getItem(CHAVE_CACHE_PUBLICADOS) || 'null'); } catch { /* ignora cache inválida */ }
+      publicados = structuredClone(maisRecente(window.__DADOS_EMBUTIDOS__, cache));
     } else {
       const r = await fetch('data/actividades.json', { cache: 'no-cache' });
       if (!r.ok) throw new Error(r.status);
@@ -1237,4 +1244,29 @@ $('#btn-modo-edicao').textContent = edicao ? 'Sair do modo de edição' : 'Modo 
 carregar().then(() => {
   actualizarFaixa();
   irPara();
+  if (window.__DADOS_EMBUTIDOS__) actualizarOnline();
 });
+
+// Versão autónoma/instalada: vai buscar os dados publicados no sítio (se houver rede)
+async function actualizarOnline() {
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 8000);
+    const r = await fetch(`${URL_PUBLICADOS}?_=${Date.now()}`, { cache: 'no-store', signal: ctl.signal });
+    clearTimeout(t);
+    if (!r.ok) return;
+    const novos = await r.json();
+    if (!Array.isArray(novos.eventos) || !novos.eventos.length) return;
+    try { localStorage.setItem(CHAVE_CACHE_PUBLICADOS, JSON.stringify(novos)); } catch { /* sem espaço: ignora */ }
+    if (JSON.stringify(novos.eventos) === JSON.stringify(publicados.eventos) && novos.configuracao && JSON.stringify(novos.configuracao) === JSON.stringify(publicados.configuracao)) return;
+    publicados = novos;
+    cacheFeriados = null;
+    if (!haRascunho() || !edicao) {
+      dados = structuredClone(publicados);
+      dados.eventos.sort(ordenar);
+      render();
+    }
+    actualizarFaixa();
+    avisar('Dados actualizados com a versão publicada.');
+  } catch { /* sem rede: mantém os dados locais */ }
+}

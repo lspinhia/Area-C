@@ -1,10 +1,11 @@
 // Service worker: funcionamento sem rede. Ficheiros estáticos em cache primeiro
 // (com actualização em segundo plano); dados e calendários: rede primeiro.
-const VERSAO = 'v9';
+const VERSAO = 'v11';
 const CACHE = `actividades-${VERSAO}`;
 const BASE = [
   './', 'index.html', 'css/estilos.css', 'js/app.js', 'js/regras.js', 'js/ics.js',
-  'manifest.webmanifest', 'icons/icone.svg', 'icons/icone-192.png', 'icons/icone-512.png',
+  'manifest.webmanifest', 'icons/favicon.ico', 'icons/icone-192.png', 'icons/icone-512.png', 'icons/icone-180.png',
+  'img/area-cool-16x9.webp', 'img/area-cool-1x1.webp',
   'data/actividades.json',
 ];
 

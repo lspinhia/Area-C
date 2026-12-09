@@ -281,3 +281,15 @@ tr[style*="--rc"] td:first-child { box-shadow: inset 4px 0 0 var(--rc); }
 .alertas li.clicavel:hover { background: var(--primaria-clara); }
 
 .btn-tema { min-width: 98px; justify-content: center; }
+
+.hero { display: block; margin: 0 auto 16px; max-width: 760px; }
+.hero img { display: block; width: 100%; height: auto; border-radius: var(--raio); border: 1px solid var(--linha); box-shadow: var(--sombra); }
+@media (max-width: 700px) { .hero { max-width: 340px; } }
+.marca img { border-radius: 50%; background: #fff; }
+
+.topo-accoes { display: flex; gap: 6px; flex-shrink: 0; }
+@media (max-width: 700px) {
+  .topo { gap: .5rem; padding-left: 12px; padding-right: 12px; }
+  .marca h1 { font-size: 1rem; }
+  .btn-tema { min-width: 0; padding: 7px 10px; font-size: .82rem; }
+}

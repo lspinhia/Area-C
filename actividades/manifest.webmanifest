@@ -8,14 +8,13 @@
   "id": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f4f6f9",
+  "background_color": "#eff8fa",
   "theme_color": "#123a6b",
   "categories": ["medical", "education", "productivity"],
   "icons": [
     { "src": "icons/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "icons/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/icone.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    { "src": "icons/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
     { "name": "Calendário", "url": "./index.html#calendario" },

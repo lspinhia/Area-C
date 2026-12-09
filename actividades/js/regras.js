@@ -38,6 +38,14 @@ export const AREAS = ['Área A', 'Área B', 'Área C', 'Área D', 'Direcção', 
 
 export const SETORES = ['1-D', '2-A', '2-C', 'UCIMI', 'Coordenação', 'Outro'];
 
+// Cores por sector (Sessão Clínica) e por área (Sessão Mensal e CAML); paleta distinguível por daltónicos.
+export const COR_SETOR = {
+  '1-D': '#0072B2', '2-A': '#D55E00', '2-C': '#009E73', UCIMI: '#CC79A7', 'Coordenação': '#B8860B', Outro: '#6B7280',
+};
+export const COR_AREA = {
+  'Área A': '#0072B2', 'Área B': '#D55E00', 'Área C': '#009E73', 'Área D': '#CC79A7', 'Direcção': '#B8860B', Outro: '#6B7280',
+};
+
 export const ENFERMARIAS = ['Medicina 1-D', 'Medicina 2-A', 'Medicina 2-C'];
 
 export const ESTADOS = {
@@ -245,11 +253,11 @@ export function gerarAno(ano, config = {}, existentes = []) {
 export function responsavel(e) {
   if (e.tipo === 'mensal' || e.tipo === 'caml') {
     const v = e.areaResponsavel === 'Outro' ? e.areaOutra || 'Outro' : e.areaResponsavel || '';
-    return { rotulo: 'Área responsável', valor: v, bruto: e.areaResponsavel || '' };
+    return { rotulo: 'Área responsável', valor: v, bruto: e.areaResponsavel || '', cor: COR_AREA[e.areaResponsavel] || null, paleta: COR_AREA, lista: AREAS };
   }
   if (e.tipo === 'clinica') {
     const v = e.setorResponsavel === 'Outro' ? e.setorOutro || 'Outro' : e.setorResponsavel || '';
-    return { rotulo: 'Sector responsável', valor: v, bruto: e.setorResponsavel || '' };
+    return { rotulo: 'Sector responsável', valor: v, bruto: e.setorResponsavel || '', cor: COR_SETOR[e.setorResponsavel] || null, paleta: COR_SETOR, lista: SETORES };
   }
   return null;
 }

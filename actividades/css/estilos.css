@@ -237,3 +237,9 @@ code { background: var(--fundo); padding: 1px 5px; border-radius: 4px; font-size
   main { max-width: none; padding: 0; }
 }
 .cap::first-letter { text-transform: uppercase; }
+
+.etiqueta.area { color: #6f3cb4; border-color: currentColor; font-weight: 600; }
+@media (prefers-color-scheme: dark) { .etiqueta.area { color: #c3a4f0; } }
+.destaque-area { background: color-mix(in srgb, #6f3cb4 12%, var(--cartao)); border-left: 4px solid #6f3cb4; border-radius: 6px; padding: 8px 12px; margin: 0 0 10px; }
+.destaque-campo { background: color-mix(in srgb, #6f3cb4 8%, var(--cartao)); border: 1px solid color-mix(in srgb, #6f3cb4 35%, var(--linha)); border-radius: 10px; padding: 12px; }
+.destaque-campo label { color: var(--texto); }

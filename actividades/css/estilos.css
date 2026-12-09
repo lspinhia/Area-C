@@ -346,3 +346,5 @@ tr[style*="--rc"] td:first-child { box-shadow: inset 4px 0 0 var(--rc); }
   #impressao .es { font-weight: 700; }
   #impressao .es.realizada { color: #1e6b3a; } #impressao .es.cancelada { color: #b3261e; } #impressao .es.adiada { color: #8a5a00; } #impressao .es.planeada { color: #555; }
 }
+
+[hidden] { display: none !important; }

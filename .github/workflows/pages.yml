@@ -30,6 +30,8 @@ jobs:
         run: node ferramentas/validar.mjs
       - name: Gerar calendários .ics
         run: node ferramentas/gerar-ics.mjs actividades
+      - name: Gerar versão autónoma (HTML único)
+        run: node ferramentas/gerar-autonomo.mjs actividades
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

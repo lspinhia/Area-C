@@ -46,7 +46,7 @@ const FUSO = [
 export function tituloEvento(e) {
   const t = TIPOS[e.tipo]?.curto || e.tipo;
   const extra = e.tipo === 'visita' && e.enfermaria ? ` — ${e.enfermaria}` : '';
-  const area = e.tipo === 'mensal' && e.areaResponsavel && e.areaResponsavel !== 'Outro' ? ` (${e.areaResponsavel.split(',')[0]})` : '';
+  const area = e.tipo === 'mensal' && e.areaResponsavel && e.areaResponsavel !== 'Outro' ? ` (${e.areaResponsavel})` : '';
   return `${t}${area}${extra}${e.titulo ? ': ' + e.titulo : ''}`;
 }
 

@@ -34,7 +34,7 @@ export const TIPOS = {
   },
 };
 
-export const AREAS = ['Área A', 'Área B', 'Área C', 'Área D, Direcção', 'Outro'];
+export const AREAS = ['Área A', 'Área B', 'Área C', 'Área D', 'Direcção', 'Outro'];
 
 export const ENFERMARIAS = ['Medicina 1-D', 'Medicina 2-A', 'Medicina 2-C'];
 

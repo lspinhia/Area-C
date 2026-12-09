@@ -1,0 +1,19 @@
+ACTIVIDADES FORMATIVAS E CIENTÍFICAS — Medicina Interna, Área C
+Versão portátil (não é preciso instalar nada)
+
+COMO USAR
+1. Extraia o ficheiro ZIP para qualquer pasta (ou para uma pen USB).
+2. Faça duplo clique em «Actividades-Formativas-e-Cientificas.html».
+   Abre no navegador predefinido (Chrome, Edge, Firefox, Safari...) e
+   funciona sem ligação à Internet. Serve em Windows, macOS e Linux.
+
+NOTAS
+- Os dados incluídos são os da altura em que o pacote foi gerado. Para ver
+  alterações posteriores, descarregue um pacote novo em
+  https://lspinhia.github.io/Area-C/
+- As alterações feitas no modo de edição ficam guardadas apenas no
+  navegador usado, até serem publicadas (Publicar alterações) ou exportadas
+  (Exportar JSON).
+- Exportar PDF: abre a janela de impressão do navegador; escolha
+  «Guardar como PDF».
+- Não contém dados clínicos de doentes.

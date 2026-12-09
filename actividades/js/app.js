@@ -1202,7 +1202,7 @@ function aplicarFonte(f) {
 }
 
 // A versão autónoma não se descarrega a si própria
-if (window.__DADOS_EMBUTIDOS__) $('#lig-autonomo').remove();
+if (window.__DADOS_EMBUTIDOS__) ['#lig-autonomo', '#lig-zip', '#lig-instaladores'].forEach((q) => $(q).remove());
 
 // Instalação (PWA)
 let pedidoInstalacao = null;

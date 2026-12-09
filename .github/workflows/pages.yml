@@ -31,7 +31,12 @@ jobs:
       - name: Gerar calendários .ics
         run: node ferramentas/gerar-ics.mjs actividades
       - name: Gerar versão autónoma (HTML único)
-        run: node ferramentas/gerar-autonomo.mjs actividades
+        run: |
+          node ferramentas/gerar-autonomo.mjs actividades
+          mkdir -p /tmp/portatil
+          cp actividades/Actividades-Formativas-e-Cientificas.html /tmp/portatil/
+          cp ferramentas/LEIA-ME-portatil.txt /tmp/portatil/LEIA-ME.txt
+          (cd /tmp/portatil && zip -q -r "$GITHUB_WORKSPACE/actividades/Actividades-portatil.zip" .)
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

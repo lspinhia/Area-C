@@ -6,7 +6,7 @@
   <title>Actividades Formativas — Medicina Interna, Área C</title>
   <meta name="description" content="Registo e acompanhamento das actividades formativas e científicas da Área C do Serviço de Medicina Interna da ULS Santa Maria.">
   <meta name="theme-color" content="#123a6b">
-  <script>try{var t=localStorage.getItem("actividades-tema");if(t==="claro"||t==="escuro")document.documentElement.dataset.tema=t}catch(e){}</script>
+  <script>try{var t=localStorage.getItem("actividades-tema");if(t==="claro"||t==="escuro")document.documentElement.dataset.tema=t;var f=localStorage.getItem("actividades-fonte");if(f&&/^[a-z-]+$/.test(f))document.documentElement.dataset.fonte=f}catch(e){}</script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/favicon.ico" sizes="any">
   <link rel="icon" href="icons/icone-192.png" type="image/png" sizes="192x192">
@@ -28,6 +28,7 @@
       </div>
     </div>
     <div class="topo-accoes">
+      <label class="sel-fonte"><span class="so-leitor">Tipo de letra</span><select id="sel-fonte" aria-label="Tipo de letra"></select></label>
       <button id="btn-tema" class="btn btn-claro btn-tema" aria-label="Alterar tema claro ou escuro"></button>
       <button id="btn-instalar" class="btn btn-claro" hidden>Instalar</button>
     </div>

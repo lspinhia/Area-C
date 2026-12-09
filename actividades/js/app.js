@@ -110,7 +110,7 @@ function actualizarFaixa() {
 const oradoresTexto = (e) => (e.oradores || []).map((o) => o.nome).filter(Boolean).join(', ');
 const respTexto = (e) => responsavel(e)?.valor || '';
 // Etiqueta curta para títulos do calendário: tipo + responsável.
-const nomeCurto = (e) => (e.tipo === 'visita' ? 'Visita ' + (e.enfermaria || '').replace('Medicina ', '') : TIPOS[e.tipo].curto);
+const nomeCurto = (e) => TIPOS[e.tipo].curto;
 const nomeCal = (e) => nomeCurto(e) + (respTexto(e) ? ' · ' + respTexto(e) : '');
 const estiloResp = (e) => (responsavel(e)?.cor ? `--rc:${responsavel(e).cor}` : '');
 const linhaResp = (e) => (respTexto(e) ? `<span class="resp" style="${estiloResp(e)}">${esc(respTexto(e))}</span>` : '');
@@ -320,7 +320,7 @@ function legendaResp(tipo, eventosAno = []) {
     .map((n) => {
       const sel = vista.resp.has(n);
       const total = eventosAno.filter((e) => responsavel(e)?.bruto === n && e.estado !== 'cancelada').length;
-      return `<button type="button" class="${sel ? 'sel' : activo ? 'esbatido' : ''}" style="--rc:${r.paleta[n]}" data-filtro-resp="${esc(n)}" aria-pressed="${sel}"><i></i>${esc(n)}<small>${total}</small></button>`;
+      return `<button type="button" class="${sel ? 'sel' : activo ? 'esbatido' : ''}" style="--rc:${r.paleta[n]}" data-filtro-resp="${esc(n)}" aria-pressed="${sel}"><i></i>${esc(r.nome ? r.nome(n) : n)}<small>${total}</small></button>`;
     })
     .join('')}${activo ? '<button type="button" class="limpar" data-limpar-resp>Limpar filtro</button>' : ''}</div>`;
 }
@@ -411,14 +411,13 @@ function renderTipo(tipo) {
   const lista = doAno.filter(
     (e) =>
       (!vista.estado || e.estado === vista.estado) &&
-      (tipo !== 'visita' || !vista.enfermaria || e.enfermaria === vista.enfermaria) &&
       (!q || JSON.stringify([e.titulo, e.oradores, e.moderador, e.patrocinador, e.responsavel, respTexto(e), e.notas]).toLowerCase().includes(q)),
   );
   const colExtra =
     tipo === 'externa'
       ? ['Patrocinador', 'Conflitos de interesse']
       : tipo === 'visita'
-        ? ['Enfermaria', 'Responsável']
+        ? ['Sector', 'Médico responsável']
         : responsavel({ tipo })
           ? [responsavel({ tipo }).rotulo, 'Moderador']
           : ['Moderador'];
@@ -426,7 +425,7 @@ function renderTipo(tipo) {
     tipo === 'externa'
       ? `<td>${esc(e.patrocinador || '—')}</td><td>${e.declaracaoConflitos ? 'Declarados' : '<span class="vazio">Por registar</span>'}</td>`
       : tipo === 'visita'
-        ? `<td>${esc(e.enfermaria || '—')}</td><td>${esc(e.responsavel || '—')}</td>`
+        ? `<td>${respTexto(e) ? `<span class="etiqueta area" style="${estiloResp(e)}">${esc(respTexto(e))}</span>` : '—'}</td><td>${esc(e.responsavel || '—')}</td>`
         : responsavel(e)
           ? `<td>${respTexto(e) ? `<span class="etiqueta area" style="${estiloResp(e)}">${esc(respTexto(e))}</span>` : '<span class="vazio">Por indicar</span>'}</td><td class="ocultar-movel">${esc(e.moderador || '—')}</td>`
           : `<td class="ocultar-movel">${esc(e.moderador || '—')}</td>`;
@@ -457,7 +456,6 @@ function renderTipo(tipo) {
     <div class="barra">
       <label>Ano <select data-campo-vista="ano">${anos().map((a) => `<option ${a === vista.ano ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
       <label>Estado <select data-campo-vista="estado"><option value="">Todos</option>${Object.entries(ESTADOS).map(([k, v]) => `<option value="${k}" ${k === vista.estado ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-      ${tipo === 'visita' ? `<label>Enfermaria <select data-campo-vista="enfermaria"><option value="">Todas</option>${ENFERMARIAS.map((en) => `<option ${en === vista.enfermaria ? 'selected' : ''}>${en}</option>`).join('')}</select></label>` : ''}
       <input type="search" placeholder="Pesquisar tema, orador…" value="${esc(vista.pesquisa)}" data-campo-vista="pesquisa" aria-label="Pesquisar">
     </div>
     <div class="cartao tabela-envolvente">
@@ -746,7 +744,7 @@ function mostrarFormulario(id, tipoNovo, base) {
         <label class="linha"><input type="checkbox" name="declaracaoConflitos" ${e.declaracaoConflitos ? 'checked' : ''}> Declaração de conflitos de interesse registada</label>
       </div>
       <div class="largo so-tipo" data-so="visita" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-        <label>Enfermaria<select name="enfermaria"><option value="">—</option>${ENFERMARIAS.map((en) => `<option ${en === e.enfermaria ? 'selected' : ''}>${en}</option>`).join('')}</select></label>
+        <label>Sector (enfermaria)<select name="enfermaria"><option value="">—</option>${ENFERMARIAS.map((en) => `<option ${en === e.enfermaria ? 'selected' : ''}>${en}</option>`).join('')}</select></label>
         <label>Médico responsável<input name="responsavel" value="${esc(e.responsavel)}"></label>
       </div>
       <div class="largo linhas-dinamicas" data-lista="anexos"><label>Anexos (apresentação, bibliografia)</label>${(e.anexos || []).map(linhaAnexo).join('')}
@@ -811,7 +809,7 @@ function gravarFormulario(f) {
   const id = f.dataset.formEvento;
   const { e, trocar } = lerFormulario(f);
   if (e.fim <= e.inicio) return avisar('A hora de fim deve ser posterior à de início.');
-  if (e.tipo === 'visita' && !e.enfermaria) return avisar('Indique a enfermaria da visita.');
+  if (e.tipo === 'visita' && !e.enfermaria) return avisar('Indique o sector (enfermaria) da visita.');
   let lista = dados.eventos;
   let idFinal = id;
   if (id) {

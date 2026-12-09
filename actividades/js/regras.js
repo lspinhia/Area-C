@@ -255,6 +255,15 @@ export function responsavel(e) {
     const v = e.areaResponsavel === 'Outro' ? e.areaOutra || 'Outro' : e.areaResponsavel || '';
     return { rotulo: 'Área responsável', valor: v, bruto: e.areaResponsavel || '', cor: COR_AREA[e.areaResponsavel] || null, paleta: COR_AREA, lista: AREAS };
   }
+  if (e.tipo === 'visita') {
+    // O sector da visita clínica é a própria enfermaria (Medicina 1-D, 2-A, 2-C).
+    const curto = (n) => n.replace('Medicina ', '');
+    const paleta = Object.fromEntries(ENFERMARIAS.map((n) => [n, COR_SETOR[curto(n)]]));
+    return {
+      rotulo: 'Sector', valor: curto(e.enfermaria || ''), bruto: e.enfermaria || '', cor: paleta[e.enfermaria] || null,
+      paleta, lista: ENFERMARIAS, nome: curto,
+    };
+  }
   if (e.tipo === 'clinica') {
     const v = e.setorResponsavel === 'Outro' ? e.setorOutro || 'Outro' : e.setorResponsavel || '';
     return { rotulo: 'Sector responsável', valor: v, bruto: e.setorResponsavel || '', cor: COR_SETOR[e.setorResponsavel] || null, paleta: COR_SETOR, lista: SETORES };

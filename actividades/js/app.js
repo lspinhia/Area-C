@@ -212,7 +212,7 @@ function renderInicio() {
   main.innerHTML = `
     <picture class="hero">
       <source media="(max-width: 700px)" srcset="img/area-cool-1x1.webp">
-      <img src="img/area-cool-16x9.webp" alt="Área Cool — Serviço de Medicina Interna, Área C" width="1600" height="900" fetchpriority="high">
+      <img src="img/area-cool-banner.webp" alt="Área Cool — Serviço de Medicina Interna, Área C" width="1800" height="641" fetchpriority="high">
     </picture>
     <div class="indicadores">
       <div class="indicador"><b>${c.total - c.cancelada}</b><span>Actividades previstas em ${ano}</span></div>
@@ -1057,6 +1057,45 @@ $('#btn-tema').addEventListener('click', () => {
   aplicarTema(tema);
   avisar(tema === 'auto' ? 'Tema automático (segue o sistema).' : `Tema ${tema}.`);
 });
+
+// Tipo de letra: as fontes têm de estar instaladas no dispositivo (não são descarregadas)
+const FONTES = {
+  '': { nome: 'Predefinida', teste: null },
+  arial: { nome: 'Arial', teste: 'Arial' },
+  'arial-narrow': { nome: 'Arial Narrow', teste: 'Arial Narrow' },
+  aptos: { nome: 'Aptos', teste: 'Aptos' },
+  'aptos-narrow': { nome: 'Aptos Narrow', teste: 'Aptos Narrow' },
+};
+function fonteInstalada(nome) {
+  if (!nome) return true;
+  const ctx = document.createElement('canvas').getContext('2d');
+  const txt = 'mmmmmmmmmmlliWWW@@@ÁÇÃ';
+  return ['monospace', 'serif', 'sans-serif'].some((base) => {
+    ctx.font = `72px ${base}`;
+    const w0 = ctx.measureText(txt).width;
+    ctx.font = `72px "${nome}", ${base}`;
+    return ctx.measureText(txt).width !== w0;
+  });
+}
+function aplicarFonte(f) {
+  if (f) document.documentElement.dataset.fonte = f;
+  else delete document.documentElement.dataset.fonte;
+}
+{
+  const sel = $('#sel-fonte');
+  let actual = localStorage.getItem('actividades-fonte') || '';
+  if (!(actual in FONTES)) actual = '';
+  sel.innerHTML = Object.entries(FONTES)
+    .map(([k, v]) => `<option value="${k}" ${k === actual ? 'selected' : ''}>${v.nome}${fonteInstalada(v.teste) ? '' : ' (indisponível)'}</option>`)
+    .join('');
+  aplicarFonte(actual);
+  sel.addEventListener('change', () => {
+    localStorage.setItem('actividades-fonte', sel.value);
+    aplicarFonte(sel.value);
+    const f = FONTES[sel.value];
+    avisar(fonteInstalada(f.teste) ? `Tipo de letra: ${f.nome}.` : `${f.nome} não está instalada neste dispositivo; é usada uma letra semelhante.`);
+  });
+}
 
 // Instalação (PWA)
 let pedidoInstalacao = null;

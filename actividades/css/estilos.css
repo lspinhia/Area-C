@@ -51,7 +51,7 @@
 html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
-  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font: 15px/1.45 var(--fonte, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   background: var(--fundo);
   color: var(--texto);
   padding-bottom: env(safe-area-inset-bottom);
@@ -282,14 +282,30 @@ tr[style*="--rc"] td:first-child { box-shadow: inset 4px 0 0 var(--rc); }
 
 .btn-tema { min-width: 98px; justify-content: center; }
 
-.hero { display: block; margin: 0 auto 16px; max-width: 760px; }
+.hero { display: block; margin: 0 auto 16px; max-width: 1000px; }
 .hero img { display: block; width: 100%; height: auto; border-radius: var(--raio); border: 1px solid var(--linha); box-shadow: var(--sombra); }
 @media (max-width: 700px) { .hero { max-width: 340px; } }
-.marca img { border-radius: 50%; background: #fff; }
+.marca img { border-radius: 22%; }
 
 .topo-accoes { display: flex; gap: 6px; flex-shrink: 0; }
 @media (max-width: 700px) {
   .topo { gap: .5rem; padding-left: 12px; padding-right: 12px; }
   .marca h1 { font-size: 1rem; }
   .btn-tema { min-width: 0; padding: 7px 10px; font-size: .82rem; }
+}
+
+/* Tipos de letra seleccionáveis (instaladas no dispositivo; sem ficheiros de letra incluídos) */
+:root[data-fonte="arial"] { --fonte: Arial, "Liberation Sans", Helvetica, sans-serif; }
+:root[data-fonte="arial-narrow"] { --fonte: "Arial Narrow", "Liberation Sans Narrow", "Nimbus Sans Narrow", Arial, sans-serif; }
+:root[data-fonte="aptos"] { --fonte: Aptos, "Segoe UI", system-ui, sans-serif; }
+:root[data-fonte="aptos-narrow"] { --fonte: "Aptos Narrow", Aptos, "Arial Narrow", sans-serif; }
+.sel-fonte select { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 8px; min-height: 36px; padding: 0 6px; font-size: .88rem; max-width: 150px; }
+.sel-fonte select option { color: #1b2430; background: #fff; }
+.so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 700px) {
+  .topo { flex-wrap: wrap; row-gap: 8px; }
+  .topo-accoes { width: 100%; }
+  .sel-fonte { flex: 1; min-width: 0; }
+  .sel-fonte select { width: 100%; max-width: none; font-size: .85rem; }
+  .btn-tema { flex: 0 0 auto; }
 }

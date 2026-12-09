@@ -18,6 +18,7 @@ const vista = {
   calModo: window.innerWidth < 700 ? 'semana' : 'mes',
   calData: new Date(),
   filtros: new Set(TIPOS_SESSAO),
+  resp: new Set(), // filtro por sector/área (vazio = todos)
   ano: null,
   estado: '',
   pesquisa: '',
@@ -311,10 +312,17 @@ function vistaMes(movel) {
   return html + legenda();
 }
 
-function legendaResp(tipo) {
+function legendaResp(tipo, eventosAno = []) {
   const r = responsavel({ tipo });
   if (!r) return '';
-  return `<div class="legenda-resp" aria-label="${esc(r.rotulo)}">${r.lista.map((n) => `<span style="--rc:${r.paleta[n]}"><i></i>${esc(n)}</span>`).join('')}</div>`;
+  const activo = vista.resp.size > 0;
+  return `<div class="legenda-resp" role="group" aria-label="Filtrar por ${esc(r.rotulo.toLowerCase())}">${r.lista
+    .map((n) => {
+      const sel = vista.resp.has(n);
+      const total = eventosAno.filter((e) => responsavel(e)?.bruto === n && e.estado !== 'cancelada').length;
+      return `<button type="button" class="${sel ? 'sel' : activo ? 'esbatido' : ''}" style="--rc:${r.paleta[n]}" data-filtro-resp="${esc(n)}" aria-pressed="${sel}"><i></i>${esc(n)}<small>${total}</small></button>`;
+    })
+    .join('')}${activo ? '<button type="button" class="limpar" data-limpar-resp>Limpar filtro</button>' : ''}</div>`;
 }
 
 function legenda() {
@@ -396,7 +404,8 @@ function vistaAgenda() {
 // --- Separadores por tipo ------------------------------------------------------------
 function renderTipo(tipo) {
   const t = TIPOS[tipo];
-  const doAno = dados.eventos.filter((e) => e.tipo === tipo && e.data.startsWith(String(vista.ano)));
+  const doAnoTodos = dados.eventos.filter((e) => e.tipo === tipo && e.data.startsWith(String(vista.ano)));
+  const doAno = vista.resp.size ? doAnoTodos.filter((e) => vista.resp.has(responsavel(e)?.bruto)) : doAnoTodos;
   const c = contagem(doAno);
   const q = vista.pesquisa.toLowerCase();
   const lista = doAno.filter(
@@ -437,7 +446,7 @@ function renderTipo(tipo) {
         <button class="btn" data-copiar="${esc(urlIcs(tipo))}" title="Endereço para subscrever apenas este tipo">Copiar subscrição</button>
       </div>
     </div>
-    ${legendaResp(tipo)}
+    ${legendaResp(tipo, doAnoTodos)}
     <div class="indicadores">
       <div class="indicador"><b>${c.total - c.cancelada}</b><span>Previstas em ${vista.ano}</span></div>
       <div class="indicador"><b>${c.realizada}</b><span>Realizadas</span></div>
@@ -837,6 +846,7 @@ function irPara() {
   vista.sep = SEPARADORES.includes(h) ? h : 'inicio';
   if (vista.sep === 'edicao' && !edicao) vista.sep = 'inicio';
   vista.estado = vista.pesquisa = vista.enfermaria = '';
+  vista.resp.clear();
   render();
   $(`.separadores a[data-sep="${vista.sep}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
@@ -854,6 +864,14 @@ document.addEventListener('click', async (ev) => {
     const evs = eventosFiltrados().filter((e) => e.data === d.dia);
     $('#dia-seleccionado').innerHTML = `<div class="cartao"><h3 class="cap">${esc(fmtLonga(d.dia))}</h3>${evs.length ? `<ul class="lista">${evs.map((e) => itemLista(e, false)).join('')}</ul>` : '<p class="vazio">Sem actividades.</p>'}${edicao ? `<button class="btn" data-novo data-data="${d.dia}">+ Nova neste dia</button>` : ''}</div>`;
     return;
+  }
+  if (d.filtroResp) {
+    vista.resp.has(d.filtroResp) ? vista.resp.delete(d.filtroResp) : vista.resp.add(d.filtroResp);
+    return render();
+  }
+  if ('limparResp' in d) {
+    vista.resp.clear();
+    return render();
   }
   if ('fechar' in d) return dialogo.close();
   if (d.nav !== undefined) {

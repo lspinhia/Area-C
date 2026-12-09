@@ -259,7 +259,14 @@ code { background: var(--fundo); padding: 1px 5px; border-radius: 4px; font-size
 .etiqueta.area { --rc: #6f3cb4; color: color-mix(in srgb, var(--rc) 70%, var(--texto)); border-color: var(--rc); background: color-mix(in srgb, var(--rc) 14%, var(--cartao)); font-weight: 600; }
 tr[style*="--rc"] td:first-child { box-shadow: inset 4px 0 0 var(--rc); }
 .legenda-resp { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 12px; font-size: .85rem; }
-.legenda-resp span { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 999px; border: 1px solid var(--rc); background: color-mix(in srgb, var(--rc) 14%, var(--cartao)); }
+.legenda-resp button { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px 2px 8px; border-radius: 999px; border: 1px solid var(--rc); background: color-mix(in srgb, var(--rc) 14%, var(--cartao)); }
+.legenda-resp button { font: inherit; color: var(--texto); cursor: pointer; min-height: 32px; }
+.legenda-resp button small { opacity: .7; font-variant-numeric: tabular-nums; }
+.legenda-resp button.sel { background: var(--rc); color: #fff; font-weight: 700; }
+.legenda-resp button.sel i { background: #fff; }
+.legenda-resp button.esbatido { opacity: .5; }
+.legenda-resp button:hover { filter: brightness(.96); }
+.legenda-resp button.limpar { background: none; border-style: dashed; border-color: var(--suave); }
 .legenda-resp i { width: 10px; height: 10px; border-radius: 50%; background: var(--rc); }
 .evento-chip .resp::before, .bloco .resp::before { content: "● "; color: var(--rc, currentColor); font-weight: 400; }
 .destaque-area { --rc: #6f3cb4; background: color-mix(in srgb, var(--rc) 12%, var(--cartao)); border-left: 4px solid var(--rc); border-radius: 6px; padding: 8px 12px; margin: 0 0 10px; }

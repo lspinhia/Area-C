@@ -210,6 +210,10 @@ function renderInicio() {
   const c = contagem(doAno);
   const al = alertas();
   main.innerHTML = `
+    <picture class="hero">
+      <source media="(max-width: 700px)" srcset="img/area-cool-1x1.webp">
+      <img src="img/area-cool-16x9.webp" alt="Área Cool — Serviço de Medicina Interna, Área C" width="1600" height="900" fetchpriority="high">
+    </picture>
     <div class="indicadores">
       <div class="indicador"><b>${c.total - c.cancelada}</b><span>Actividades previstas em ${ano}</span></div>
       <div class="indicador"><b>${c.realizada}</b><span>Realizadas</span></div>
@@ -1035,7 +1039,7 @@ $('#btn-modo-edicao').addEventListener('click', async () => {
 
 // Tema claro/escuro: automático (sistema) → claro → escuro
 const TEMAS = ['auto', 'claro', 'escuro'];
-const ROTULOS_TEMA = { auto: '◐ Automático', claro: '☀ Claro', escuro: '☾ Escuro' };
+const ROTULOS_TEMA = { auto: 'Tema: auto', claro: 'Tema: claro', escuro: 'Tema: escuro' };
 function aplicarTema(t) {
   if (t === 'auto') delete document.documentElement.dataset.tema;
   else document.documentElement.dataset.tema = t;
@@ -1051,7 +1055,7 @@ $('#btn-tema').addEventListener('click', () => {
   tema = TEMAS[(TEMAS.indexOf(tema) + 1) % TEMAS.length];
   localStorage.setItem('actividades-tema', tema);
   aplicarTema(tema);
-  avisar(`Tema: ${ROTULOS_TEMA[tema].slice(2).toLowerCase()}.`);
+  avisar(tema === 'auto' ? 'Tema automático (segue o sistema).' : `Tema ${tema}.`);
 });
 
 // Instalação (PWA)

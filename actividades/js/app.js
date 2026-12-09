@@ -67,9 +67,14 @@ function feriadosMapa() {
 // --- Dados -------------------------------------------------------------------
 async function carregar() {
   try {
-    const r = await fetch('data/actividades.json', { cache: 'no-cache' });
-    if (!r.ok) throw new Error(r.status);
-    publicados = await r.json();
+    if (window.__DADOS_EMBUTIDOS__) {
+      // Versão autónoma (ficheiro único): os dados vêm embutidos no HTML.
+      publicados = structuredClone(window.__DADOS_EMBUTIDOS__);
+    } else {
+      const r = await fetch('data/actividades.json', { cache: 'no-cache' });
+      if (!r.ok) throw new Error(r.status);
+      publicados = await r.json();
+    }
   } catch (err) {
     main.innerHTML = `<div class="cartao"><h2>Não foi possível carregar os dados</h2><p>${esc(err.message)}</p></div>`;
     throw err;
@@ -1195,6 +1200,9 @@ function aplicarFonte(f) {
     avisar(fonteInstalada(f.teste) ? `Tipo de letra: ${f.nome}.` : `${f.nome} não está instalada neste dispositivo; é usada uma letra semelhante.`);
   });
 }
+
+// A versão autónoma não se descarrega a si própria
+if (window.__DADOS_EMBUTIDOS__) $('#lig-autonomo').remove();
 
 // Instalação (PWA)
 let pedidoInstalacao = null;

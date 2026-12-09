@@ -1,5 +1,5 @@
 import {
-  TIPOS, ENFERMARIAS, AREAS, ESTADOS, GRAUS, iso, deIso, somarDias, pad, mapaFeriados, gerarAno, moverExterna, ordenar,
+  TIPOS, ENFERMARIAS, AREAS, SETORES, responsavel, ESTADOS, GRAUS, iso, deIso, somarDias, pad, mapaFeriados, gerarAno, moverExterna, ordenar,
 } from './regras.js';
 import { gerarIcs, tituloEvento } from './ics.js';
 
@@ -107,7 +107,11 @@ function actualizarFaixa() {
 
 // --- Utilitários de apresentação -------------------------------------------------
 const oradoresTexto = (e) => (e.oradores || []).map((o) => o.nome).filter(Boolean).join(', ');
-const areaTexto = (e) => (e.areaResponsavel === 'Outro' ? `Outro${e.areaOutra ? ': ' + e.areaOutra : ''}` : e.areaResponsavel || '');
+const respTexto = (e) => responsavel(e)?.valor || '';
+// Etiqueta curta para títulos do calendário: tipo + responsável.
+const nomeCurto = (e) => (e.tipo === 'visita' ? 'Visita ' + (e.enfermaria || '').replace('Medicina ', '') : TIPOS[e.tipo].curto);
+const nomeCal = (e) => nomeCurto(e) + (respTexto(e) ? ' · ' + respTexto(e) : '');
+const linhaResp = (e) => (respTexto(e) ? `<span class="resp">${esc(respTexto(e))}</span>` : '');
 const cor = (e) => TIPOS[e.tipo]?.cor || '#666';
 const etiquetaEstado = (e) => `<span class="etiqueta ${e.estado}">${esc(ESTADOS[e.estado] || e.estado)}</span>`;
 
@@ -115,7 +119,7 @@ function itemLista(e, mostrarData = true) {
   const sub =
     e.tipo === 'visita'
       ? [e.enfermaria, e.responsavel].filter(Boolean).join(' · ')
-      : [e.tipo === 'mensal' && areaTexto(e) && `Responsável: ${areaTexto(e)}`, oradoresTexto(e), e.patrocinador].filter(Boolean).join(' · ');
+      : [responsavel(e)?.valor && `${responsavel(e).rotulo}: ${responsavel(e).valor}`, oradoresTexto(e), e.patrocinador].filter(Boolean).join(' · ');
   return `<li><button class="item ${e.estado === 'cancelada' ? 'cancelado' : ''}" data-ev="${esc(e.id)}" style="--c:${cor(e)}">
     <span class="faixa-cor"></span>
     <span class="quando">${mostrarData ? esc(fmtCurta(e.data)) : ''}<small>${esc(e.inicio)}–${esc(e.fim)}</small></span>
@@ -146,7 +150,7 @@ function alertas() {
     const quando = `${fmtCurta(e.data)}, ${e.inicio}`;
     if (e.data >= hoje && e.data <= limite && e.tipo !== 'visita') {
       if (!e.titulo || !(e.oradores || []).length) lista.push({ e, t: `${TIPOS[e.tipo].curto} de ${quando}: sem tema ou orador atribuído.` });
-      if (e.tipo === 'mensal' && !e.areaResponsavel) lista.push({ e, t: `Sessão Mensal de ${quando}: área responsável por indicar.` });
+      if (responsavel(e) && !responsavel(e).bruto) lista.push({ e, t: `${TIPOS[e.tipo].curto} de ${quando}: ${responsavel(e).rotulo.toLowerCase()} por indicar.` });
       if (e.tipo === 'externa' && !e.patrocinador) lista.push({ e, t: `Sessão externa de ${quando}: patrocinador por indicar.` });
       if (e.tipo === 'externa' && e.patrocinador && !e.declaracaoConflitos)
         lista.push({ e, t: `Sessão externa de ${quando}: declaração de conflitos de interesse por registar.` });
@@ -283,7 +287,7 @@ function vistaMes(movel) {
     html += `<div class="dia ${fora ? 'fora' : ''} ${f && !f.facultativo ? 'feriado' : ''} ${s === hoje ? 'hoje' : ''}" ${movel ? `data-dia="${s}"` : ''}>
       <span class="num-dia">${dia.getDate()}</span>
       ${f ? `<span class="nome-feriado">${esc(f.nome.replace(/ \(.*\)/, ''))}</span>` : ''}
-      ${(porDia.get(s) || []).map((e) => `<button class="evento-chip ${e.estado === 'cancelada' ? 'cancelado' : ''}" style="--c:${cor(e)}" data-ev="${esc(e.id)}" title="${esc(tituloEvento(e))}">${esc(e.inicio)} ${esc(e.tipo === 'visita' ? e.enfermaria?.replace('Medicina ', 'Visita ') || 'Visita' : TIPOS[e.tipo].curto)}</button>`).join('')}
+      ${(porDia.get(s) || []).map((e) => `<button class="evento-chip ${e.estado === 'cancelada' ? 'cancelado' : ''}" style="--c:${cor(e)}" data-ev="${esc(e.id)}" title="${esc(tituloEvento(e))}">${esc(e.inicio)} ${esc(nomeCurto(e))}${linhaResp(e)}</button>`).join('')}
     </div>`;
     dia = somarDias(dia, 1);
   }
@@ -343,7 +347,7 @@ function vistaSemana() {
       const alt = Math.max(22, ((minutos(e.fim) - minutos(e.inicio)) / 60) * ALT - 2);
       const c = pos.get(e.id);
       html += `<button class="bloco ${e.estado === 'cancelada' ? 'cancelado' : ''}" data-ev="${esc(e.id)}" style="--c:${cor(e)};top:${top}px;height:${alt}px;left:calc(${(100 / n) * c}% + 2px);right:auto;width:calc(${100 / n}% - 4px)">
-        <b>${esc(e.inicio)} ${esc(e.tipo === 'visita' ? 'Visita ' + (e.enfermaria || '').replace('Medicina ', '') : TIPOS[e.tipo].curto)}</b>${esc(e.titulo || oradoresTexto(e))}</button>`;
+        <b>${esc(e.inicio)} ${esc(nomeCurto(e))}</b>${linhaResp(e)}${esc(e.titulo || oradoresTexto(e))}</button>`;
     }
     html += '</div>';
   }
@@ -378,7 +382,7 @@ function renderTipo(tipo) {
     (e) =>
       (!vista.estado || e.estado === vista.estado) &&
       (tipo !== 'visita' || !vista.enfermaria || e.enfermaria === vista.enfermaria) &&
-      (!q || JSON.stringify([e.titulo, e.oradores, e.moderador, e.patrocinador, e.responsavel, areaTexto(e), e.notas]).toLowerCase().includes(q)),
+      (!q || JSON.stringify([e.titulo, e.oradores, e.moderador, e.patrocinador, e.responsavel, respTexto(e), e.notas]).toLowerCase().includes(q)),
   );
   const colExtra =
     tipo === 'externa'
@@ -387,14 +391,16 @@ function renderTipo(tipo) {
         ? ['Enfermaria', 'Responsável']
         : tipo === 'mensal'
           ? ['Área responsável', 'Moderador']
-          : ['Moderador'];
+          : tipo === 'clinica'
+            ? ['Sector responsável', 'Moderador']
+            : ['Moderador'];
   const celExtra = (e) =>
     tipo === 'externa'
       ? `<td>${esc(e.patrocinador || '—')}</td><td>${e.declaracaoConflitos ? 'Declarados' : '<span class="vazio">Por registar</span>'}</td>`
       : tipo === 'visita'
         ? `<td>${esc(e.enfermaria || '—')}</td><td>${esc(e.responsavel || '—')}</td>`
-        : tipo === 'mensal'
-          ? `<td>${areaTexto(e) ? `<span class="etiqueta area">${esc(areaTexto(e))}</span>` : '<span class="vazio">Por indicar</span>'}</td><td class="ocultar-movel">${esc(e.moderador || '—')}</td>`
+        : responsavel(e)
+          ? `<td>${respTexto(e) ? `<span class="etiqueta area">${esc(respTexto(e))}</span>` : '<span class="vazio">Por indicar</span>'}</td><td class="ocultar-movel">${esc(e.moderador || '—')}</td>`
           : `<td class="ocultar-movel">${esc(e.moderador || '—')}</td>`;
   const porEnf =
     tipo === 'visita'
@@ -426,7 +432,7 @@ function renderTipo(tipo) {
       <input type="search" placeholder="Pesquisar tema, orador…" value="${esc(vista.pesquisa)}" data-campo-vista="pesquisa" aria-label="Pesquisar">
     </div>
     <div class="cartao tabela-envolvente">
-      ${lista.length ? `<table><thead><tr><th>Data</th><th>Hora</th><th>Tema</th><th>Orador(es)</th>${colExtra.map((h, i) => `<th class="${tipo !== 'externa' && tipo !== 'visita' && tipo !== 'mensal' && i === 0 ? 'ocultar-movel' : tipo === 'mensal' && i === 1 ? 'ocultar-movel' : ''}">${h}</th>`).join('')}<th>Estado</th></tr></thead><tbody>
+      ${lista.length ? `<table><thead><tr><th>Data</th><th>Hora</th><th>Tema</th><th>Orador(es)</th>${colExtra.map((h, i) => `<th class="${tipo !== 'externa' && tipo !== 'visita' && !responsavel({ tipo }) && i === 0 ? 'ocultar-movel' : responsavel({ tipo }) && i === 1 ? 'ocultar-movel' : ''}">${h}</th>`).join('')}<th>Estado</th></tr></thead><tbody>
         ${lista.map((e) => `<tr class="clicavel" data-ev="${esc(e.id)}"><td style="white-space:nowrap">${esc(fmtCurta(e.data))}</td><td>${esc(e.inicio)}</td><td>${esc(e.titulo) || '<span class="vazio">—</span>'}</td><td>${esc(oradoresTexto(e)) || '<span class="vazio">—</span>'}</td>${celExtra(e)}<td>${etiquetaEstado(e)}</td></tr>`).join('')}
       </tbody></table>` : `<p class="vazio">${tipo === 'caml' || tipo === 'visita' ? 'Ainda não há registos. Estas actividades são introduzidas manualmente no modo de edição.' : 'Sem resultados.'}</p>`}
     </div>`;
@@ -484,9 +490,16 @@ function renderEstatisticas() {
   const patrocinadores = new Map();
   for (const e of doAno.filter((x) => x.tipo === 'externa' && x.patrocinador && x.estado !== 'cancelada'))
     patrocinadores.set(e.patrocinador, (patrocinadores.get(e.patrocinador) || 0) + 1);
-  const areas = new Map();
-  for (const e of doAno.filter((x) => x.tipo === 'mensal' && x.estado !== 'cancelada'))
-    areas.set(e.areaResponsavel === 'Outro' ? areaTexto(e) : e.areaResponsavel || 'Por indicar', (areas.get(e.areaResponsavel === 'Outro' ? areaTexto(e) : e.areaResponsavel || 'Por indicar') || 0) + 1);
+  const porResp = (tipo) => {
+    const m = new Map();
+    for (const e of doAno.filter((x) => x.tipo === tipo && x.estado !== 'cancelada')) {
+      const k = respTexto(e) || 'Por indicar';
+      m.set(k, (m.get(k) || 0) + 1);
+    }
+    return m;
+  };
+  const areas = porResp('mensal');
+  const setores = porResp('clinica');
   const visitas = new Map(ENFERMARIAS.map((en) => [en, doAno.filter((e) => e.tipo === 'visita' && e.enfermaria === en && e.estado === 'realizada').length]));
 
   main.innerHTML = `
@@ -509,6 +522,7 @@ function renderEstatisticas() {
       <section class="cartao"><h3>Sessões por orador</h3>${barrasH(oradores)}</section>
       <section class="cartao"><h3>Intervenções por grau do orador</h3>${barrasH(graus)}</section>
       <section class="cartao"><h3>Sessões externas por patrocinador</h3>${barrasH(patrocinadores)}</section>
+      <section class="cartao"><h3>Sessões clínicas por sector responsável</h3>${barrasH(setores)}</section>
       <section class="cartao"><h3>Sessões mensais por área responsável</h3>${barrasH(areas)}</section>
       <section class="cartao"><h3>Visitas clínicas realizadas por enfermaria</h3>${barrasH(visitas)}</section>
     </div>`;
@@ -516,13 +530,13 @@ function renderEstatisticas() {
 
 function exportarCsv() {
   const ano = vista.anoEstat;
-  const cab = ['Data', 'Início', 'Fim', 'Tipo', 'Tema', 'Orador(es)', 'Grau', 'Moderador', 'Área responsável', 'Patrocinador', 'Conflitos declarados', 'Enfermaria', 'Responsável', 'Local', 'Estado', 'Notas'];
+  const cab = ['Data', 'Início', 'Fim', 'Tipo', 'Tema', 'Orador(es)', 'Grau', 'Moderador', 'Área / sector responsável', 'Patrocinador', 'Conflitos declarados', 'Enfermaria', 'Responsável', 'Local', 'Estado', 'Notas'];
   const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const linhas = dados.eventos
     .filter((e) => e.data.startsWith(String(ano)))
     .map((e) => [
       e.data, e.inicio, e.fim, TIPOS[e.tipo].nome, e.titulo, oradoresTexto(e), (e.oradores || []).map((o) => o.grau).filter(Boolean).join(', '),
-      e.moderador, areaTexto(e), e.patrocinador, e.tipo === 'externa' ? (e.declaracaoConflitos ? 'Sim' : 'Não') : '', e.enfermaria, e.responsavel, e.local,
+      e.moderador, respTexto(e), e.patrocinador, e.tipo === 'externa' ? (e.declaracaoConflitos ? 'Sim' : 'Não') : '', e.enfermaria, e.responsavel, e.local,
       ESTADOS[e.estado], e.notas,
     ].map(q).join(';'));
   descarregar(`actividades-${ano}.csv`, '﻿' + [cab.map(q).join(';'), ...linhas].join('\r\n'), 'text/csv;charset=utf-8');
@@ -626,7 +640,7 @@ function mostrarDetalhe(id) {
   const campo = (rotulo, valor) => (valor ? `<dt>${rotulo}</dt><dd>${valor}</dd>` : '');
   abrirDialogo(`
     <button class="btn fechar" data-fechar aria-label="Fechar">✕</button>
-    ${e.tipo === 'mensal' ? `<p class="destaque-area">Área responsável: <b>${esc(areaTexto(e)) || 'por indicar'}</b></p>` : ''}
+    ${responsavel(e) ? `<p class="destaque-area">${responsavel(e).rotulo}: <b>${esc(respTexto(e)) || 'por indicar'}</b></p>` : ''}
     <p style="margin:0;color:${cor(e)};font-weight:600"><i class="ponto" style="--c:${cor(e)}"></i>${esc(TIPOS[e.tipo].nome)}</p>
     <h2 id="dialogo-titulo">${esc(e.titulo || (e.tipo === 'visita' ? 'Visita clínica' : 'Tema por definir'))}</h2>
     <p class="cap" style="margin:0">${esc(fmtLonga(e.data))}, ${esc(e.inicio)}–${esc(e.fim)} ${etiquetaEstado(e)}</p>
@@ -667,7 +681,7 @@ function mostrarFormulario(id, tipoNovo, base) {
   const e = orig || {
     tipo, data: base?.data || iso(vista.calData), inicio: h.inicio, fim: h.fim, titulo: '', oradores: [], moderador: '',
     local: dados.configuracao.localPorDefeito?.[tipo] || '', ligacao: '', estado: 'planeada', notas: '', anexos: [],
-    patrocinador: '', declaracaoConflitos: false, areaResponsavel: '', areaOutra: '', enfermaria: '', responsavel: '', ...(base || {}),
+    patrocinador: '', declaracaoConflitos: false, areaResponsavel: '', areaOutra: '', setorResponsavel: '', setorOutro: '', enfermaria: '', responsavel: '', ...(base || {}),
   };
   abrirDialogo(`
     <button class="btn fechar" data-fechar aria-label="Fechar">✕</button>
@@ -686,8 +700,12 @@ function mostrarFormulario(id, tipoNovo, base) {
       <div class="largo linhas-dinamicas" data-lista="oradores"><label>Orador(es)</label>${(e.oradores?.length ? e.oradores : [{}]).map(linhaOrador).join('')}
         <button type="button" class="btn" data-acrescentar="orador">+ Orador</button></div>
       <div class="largo so-tipo destaque-campo" data-so="mensal" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-        <label><b>Área responsável</b><select name="areaResponsavel"><option value="">— Seleccionar —</option>${AREAS.map((a) => `<option ${a === e.areaResponsavel ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+        <label><b>Área responsável</b><select name="areaResponsavel" data-resp-select><option value="">— Seleccionar —</option>${AREAS.map((a) => `<option ${a === e.areaResponsavel ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         <label data-so-outra>Indique qual<input name="areaOutra" value="${esc(e.areaOutra)}" placeholder="Outro serviço, unidade…"></label>
+      </div>
+      <div class="largo so-tipo destaque-campo" data-so="clinica" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+        <label><b>Sector responsável</b><select name="setorResponsavel" data-resp-select><option value="">— Seleccionar —</option>${SETORES.map((a) => `<option ${a === e.setorResponsavel ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+        <label data-so-outra>Indique qual<input name="setorOutro" value="${esc(e.setorOutro)}" placeholder="Outro sector…"></label>
       </div>
       <label>Moderador<input name="moderador" value="${esc(e.moderador)}"></label>
       <label>Local<input name="local" value="${esc(e.local)}"></label>
@@ -715,8 +733,10 @@ function actualizarFormulario() {
   if (!f) return;
   const tipo = f.tipo.value;
   for (const el of f.querySelectorAll('.so-tipo')) el.style.display = el.dataset.so === tipo ? 'grid' : 'none';
-  const outra = $('[data-so-outra]', f);
-  if (outra) outra.style.visibility = f.areaResponsavel?.value === 'Outro' ? 'visible' : 'hidden';
+  for (const sel of f.querySelectorAll('[data-resp-select]')) {
+    const outra = sel.closest('.so-tipo').querySelector('[data-so-outra]');
+    outra.style.visibility = sel.value === 'Outro' ? 'visible' : 'hidden';
+  }
   const avisos = [];
   if (f.data.value) {
     const d = deIso(f.data.value);
@@ -751,6 +771,7 @@ function lerFormulario(f) {
   };
   if (tipo === 'externa') Object.assign(e, { patrocinador: fd.get('patrocinador').trim(), declaracaoConflitos: fd.get('declaracaoConflitos') === 'on' });
   if (tipo === 'mensal') Object.assign(e, { areaResponsavel: fd.get('areaResponsavel') || '', areaOutra: fd.get('areaResponsavel') === 'Outro' ? (fd.get('areaOutra') || '').trim() : '' });
+  if (tipo === 'clinica') Object.assign(e, { setorResponsavel: fd.get('setorResponsavel') || '', setorOutro: fd.get('setorResponsavel') === 'Outro' ? (fd.get('setorOutro') || '').trim() : '' });
   if (tipo === 'visita') Object.assign(e, { enfermaria: fd.get('enfermaria'), responsavel: fd.get('responsavel').trim() });
   return { e, trocar: fd.get('trocar') === 'on' };
 }

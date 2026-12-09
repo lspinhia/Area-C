@@ -1,5 +1,5 @@
 // Exportação iCalendar (RFC 5545). Módulo partilhado pelo navegador e pelo Node.
-import { TIPOS, ESTADOS } from './regras.js';
+import { TIPOS, ESTADOS, responsavel } from './regras.js';
 
 const escapar = (t = '') =>
   String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
@@ -46,7 +46,8 @@ const FUSO = [
 export function tituloEvento(e) {
   const t = TIPOS[e.tipo]?.curto || e.tipo;
   const extra = e.tipo === 'visita' && e.enfermaria ? ` — ${e.enfermaria}` : '';
-  const area = e.tipo === 'mensal' && e.areaResponsavel && e.areaResponsavel !== 'Outro' ? ` (${e.areaResponsavel})` : '';
+  const r = responsavel(e);
+  const area = r?.valor ? ` · ${r.valor}` : '';
   return `${t}${area}${extra}${e.titulo ? ': ' + e.titulo : ''}`;
 }
 
@@ -70,7 +71,7 @@ export function gerarIcs(eventos, nomeCalendario = 'Actividades formativas — M
       e.titulo && `Tema: ${e.titulo}`,
       oradores && `Orador(es): ${oradores}`,
       e.moderador && `Moderador: ${e.moderador}`,
-      e.areaResponsavel && `Área responsável: ${e.areaResponsavel === 'Outro' && e.areaOutra ? 'Outro: ' + e.areaOutra : e.areaResponsavel}`,
+      responsavel(e)?.valor && `${responsavel(e).rotulo}: ${responsavel(e).valor}`,
       e.patrocinador && `Patrocinador: ${e.patrocinador}`,
       e.enfermaria && `Enfermaria: ${e.enfermaria}`,
       e.responsavel && `Responsável: ${e.responsavel}`,

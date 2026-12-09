@@ -243,3 +243,6 @@ code { background: var(--fundo); padding: 1px 5px; border-radius: 4px; font-size
 .destaque-area { background: color-mix(in srgb, #6f3cb4 12%, var(--cartao)); border-left: 4px solid #6f3cb4; border-radius: 6px; padding: 8px 12px; margin: 0 0 10px; }
 .destaque-campo { background: color-mix(in srgb, #6f3cb4 8%, var(--cartao)); border: 1px solid color-mix(in srgb, #6f3cb4 35%, var(--linha)); border-radius: 10px; padding: 12px; }
 .destaque-campo label { color: var(--texto); }
+
+.evento-chip .resp, .bloco .resp { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.evento-chip .resp::before, .bloco .resp::before { content: "▸ "; font-weight: 400; }

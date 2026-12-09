@@ -326,8 +326,8 @@ tr[style*="--rc"] td:first-child { box-shadow: inset 4px 0 0 var(--rc); }
   #impressao .cab-imp .fil { color: #555; font-size: 8pt; }
   #impressao .leg-imp { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 8pt; color: #333; margin-bottom: 8px; }
   #impressao .pt { display: inline-block; width: 8pt; height: 8pt; border-radius: 50%; margin-right: 4pt; vertical-align: -1pt; }
-  #impressao .mes-imp { break-inside: auto; margin-bottom: 10px; }
-  #impressao h2 { font-size: 12pt; margin: 8px 0 4px; color: #123a6b; border-bottom: 1px solid #c8d3e0; }
+  #impressao .mes-imp { break-inside: avoid; margin-bottom: 10px; }
+  #impressao h2 { break-after: avoid; font-size: 12pt; margin: 8px 0 4px; color: #123a6b; border-bottom: 1px solid #c8d3e0; }
   #impressao h2 small { font-weight: 400; color: #666; font-size: 8pt; margin-left: 6px; }
   #impressao table { width: 100%; border-collapse: collapse; font-size: 8.8pt; }
   #impressao thead { display: table-header-group; }

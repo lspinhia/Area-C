@@ -34,7 +34,9 @@ export const TIPOS = {
   },
 };
 
-export const AREAS = ['Área A', 'Área B', 'Área C', 'Área D, Direcção', 'Outro'];
+export const AREAS = ['Área A', 'Área B', 'Área C', 'Área D', 'Direcção', 'Outro'];
+
+export const SETORES = ['1-D', '2-A', '2-C', 'UCIMI', 'Coordenação', 'Outro'];
 
 export const ENFERMARIAS = ['Medicina 1-D', 'Medicina 2-A', 'Medicina 2-C'];
 
@@ -154,6 +156,7 @@ function novaSessao(tipo, data, config, notas = '') {
     anexos: [],
     ...(tipo === 'externa' ? { patrocinador: '', declaracaoConflitos: false } : {}),
     ...(tipo === 'mensal' ? { areaResponsavel: '', areaOutra: '' } : {}),
+    ...(tipo === 'clinica' ? { setorResponsavel: '', setorOutro: '' } : {}),
   };
 }
 
@@ -236,6 +239,19 @@ export function gerarAno(ano, config = {}, existentes = []) {
 
   novas.sort(ordenar);
   return { novas, avisos };
+}
+
+// Responsável de uma sessão: área (Sessão Mensal) ou sector (Sessão Clínica).
+export function responsavel(e) {
+  if (e.tipo === 'mensal') {
+    const v = e.areaResponsavel === 'Outro' ? e.areaOutra || 'Outro' : e.areaResponsavel || '';
+    return { rotulo: 'Área responsável', valor: v, bruto: e.areaResponsavel || '' };
+  }
+  if (e.tipo === 'clinica') {
+    const v = e.setorResponsavel === 'Outro' ? e.setorOutro || 'Outro' : e.setorResponsavel || '';
+    return { rotulo: 'Sector responsável', valor: v, bruto: e.setorResponsavel || '' };
+  }
+  return null;
 }
 
 export const ordenar = (a, b) =>

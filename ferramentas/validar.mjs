@@ -1,6 +1,6 @@
 // Valida o ficheiro de dados (estrutura, ids únicos, datas, horas e tipos).
 import { readFileSync } from 'node:fs';
-import { TIPOS, ESTADOS, ENFERMARIAS, AREAS } from '../actividades/js/regras.js';
+import { TIPOS, ESTADOS, ENFERMARIAS, AREAS, SETORES } from '../actividades/js/regras.js';
 
 const dados = JSON.parse(readFileSync(new URL('../actividades/data/actividades.json', import.meta.url), 'utf8'));
 const erros = [];
@@ -16,6 +16,7 @@ for (const e of dados.eventos) {
   if (!/^\d{2}:\d{2}$/.test(e.inicio || '') || !/^\d{2}:\d{2}$/.test(e.fim || '')) erros.push(`${ref}: hora inválida`);
   else if (e.fim <= e.inicio) erros.push(`${ref}: a hora de fim deve ser posterior à de início`);
   if (e.areaResponsavel && !AREAS.includes(e.areaResponsavel)) erros.push(`${ref}: área responsável inválida "${e.areaResponsavel}"`);
+  if (e.setorResponsavel && !SETORES.includes(e.setorResponsavel)) erros.push(`${ref}: sector responsável inválido "${e.setorResponsavel}"`);
   if (e.tipo === 'visita' && !ENFERMARIAS.includes(e.enfermaria)) erros.push(`${ref}: enfermaria em falta ou inválida`);
 }
 if (erros.length) {

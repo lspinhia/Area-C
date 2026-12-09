@@ -1,2 +1,62 @@
 # Area-C
-Repository for Internal Medicine Área C apps and utilities
+
+Repositório de aplicações e utilitários da Área C do Serviço de Medicina Interna (ULS Santa Maria).
+
+## Dashboard de actividades formativas e científicas
+
+Aplicação web instalável (PWA) em [`actividades/`](actividades/), publicada em GitHub Pages:
+`https://lspinhia.github.io/Area-C/`
+
+Separadores: Início, Calendário global (semana e mês), Sessão Clínica da Área C, Sessão Externa
+(patrocinada), Sessão Mensal do Serviço, CAML, Visitas Clínicas (1-D, 2-A, 2-C) e Estatísticas.
+Exporta calendários `.ics` (subscrevíveis no Outlook, Google Calendar e Android) e relatórios em CSV/PDF.
+**Não contém dados de doentes nem registo de presenças.**
+
+### Instalar
+
+- **Windows, macOS ou Linux:** abra o endereço no Chrome ou no Edge e clique em *Instalar* (botão no topo da página ou ícone na barra de endereço).
+- **Android:** abra o endereço no Chrome, menu ⋮ → *Instalar aplicação* ou *Adicionar ao ecrã principal*.
+
+Depois de aberta uma vez, a aplicação funciona sem rede.
+
+### Como editar os dados
+
+Todos os dados estão em [`actividades/data/actividades.json`](actividades/data/actividades.json).
+
+**Opção A — no próprio dashboard (recomendada).**
+1. Abra o endereço e use *Modo de edição* (rodapé), ou abra `…/Area-C/?editar`.
+2. Edite, crie ou elimine actividades (qualquer separador ou calendário). As alterações ficam guardadas no dispositivo.
+3. No separador *Edição*: **Publicar alterações** (grava o JSON no repositório; requer um token do GitHub) ou **Exportar JSON** e carregue o ficheiro no repositório (*Add file → Upload files*, em `actividades/data/`).
+4. A página pública actualiza-se 1 a 2 minutos após a publicação.
+
+*Token:* GitHub → Settings → Developer settings → Fine-grained tokens → repositório `Area-C`, permissão *Contents: Read and write*. O token fica apenas no navegador do dispositivo; não o partilhe.
+
+**Opção B — editar o JSON no GitHub** e validar com `node ferramentas/validar.mjs`.
+
+### Regras de geração (2027 em diante)
+
+| Actividade | Regra |
+|---|---|
+| Sessão Clínica da Área C | Terças-feiras, 12:00–13:00; não ocorre na semana da sessão externa |
+| Sessão Externa | 2.ª terça-feira do mês, 12:00; **data editável** (a sessão clínica troca automaticamente) |
+| Sessão Mensal do Serviço | Última sexta-feira do mês, 12:00 |
+| CAML | Manual (quintas-feiras, 12:00) |
+| Visitas Clínicas | Manual; sem dia ou hora fixos; duração 1 hora |
+
+Exclusões automáticas: feriados nacionais obrigatórios (incl. Páscoa e Corpo de Deus calculados), 13 de Junho (Santo António, feriado municipal de Lisboa) e períodos de pausa configuráveis. Carnaval e vésperas de Natal e Ano Novo geram apenas um alerta (tolerância de ponto habitual). Se uma sessão mensal cair em feriado, passa para a sexta-feira anterior; uma sessão externa passa para a terça-feira seguinte.
+
+Gerar outro ano: separador *Edição → Gerar sessões periódicas*, ou `node ferramentas/gerar-ano.mjs 2028`.
+
+### Publicação (GitHub Pages)
+
+O fluxo `.github/workflows/pages.yml` valida os dados, gera os `.ics` e publica a pasta `actividades/`.
+Em *Settings → Pages*, seleccione **Source: GitHub Actions**. Para uma página pública, o repositório deve ser público (ou a conta ter um plano que permita Pages públicas em repositórios privados).
+
+### Desenvolvimento local
+
+```
+cd actividades && python3 -m http.server 8000   # http://localhost:8000
+node ferramentas/validar.mjs
+node ferramentas/gerar-ics.mjs
+```
+Sem dependências. O JavaScript são módulos ES nativos.

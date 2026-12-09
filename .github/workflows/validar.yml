@@ -1,0 +1,16 @@
+name: Validar dados
+
+on:
+  pull_request:
+    paths: ['actividades/**', 'ferramentas/**']
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node ferramentas/validar.mjs
+      - run: node ferramentas/gerar-ics.mjs "$RUNNER_TEMP/saida"

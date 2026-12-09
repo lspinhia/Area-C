@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Actividades Formativas — Medicina Interna, Área C</title>
+  <meta name="description" content="Registo e acompanhamento das actividades formativas e científicas da Área C do Serviço de Medicina Interna da ULS Santa Maria.">
+  <meta name="theme-color" content="#123a6b">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icone-192.png">
+  <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+  <a class="saltar" href="#conteudo">Saltar para o conteúdo</a>
+  <header class="topo">
+    <div class="marca">
+      <img src="icons/icone.svg" alt="" width="36" height="36">
+      <div>
+        <h1>Actividades Formativas</h1>
+        <p>Serviço de Medicina Interna · Área C · ULS Santa Maria</p>
+      </div>
+    </div>
+    <div class="topo-accoes">
+      <button id="btn-instalar" class="btn btn-claro" hidden>Instalar</button>
+    </div>
+  </header>
+
+  <nav class="separadores" aria-label="Separadores">
+    <a href="#inicio" data-sep="inicio">Início</a>
+    <a href="#calendario" data-sep="calendario">Calendário</a>
+    <a href="#clinica" data-sep="clinica"><i class="ponto" style="--c:#1d5fbf"></i>Sessão Clínica</a>
+    <a href="#externa" data-sep="externa"><i class="ponto" style="--c:#b25400"></i>Sessão Externa</a>
+    <a href="#mensal" data-sep="mensal"><i class="ponto" style="--c:#6f3cb4"></i>Sessão Mensal</a>
+    <a href="#caml" data-sep="caml"><i class="ponto" style="--c:#0b7a6a"></i>CAML</a>
+    <a href="#visita" data-sep="visita"><i class="ponto" style="--c:#b3261e"></i>Visitas Clínicas</a>
+    <a href="#estatisticas" data-sep="estatisticas">Estatísticas</a>
+    <a href="#edicao" data-sep="edicao" class="so-edicao">Edição</a>
+  </nav>
+
+  <div id="faixa-rascunho" class="faixa" hidden></div>
+
+  <main id="conteudo" tabindex="-1">
+    <p class="carregar">A carregar…</p>
+  </main>
+
+  <footer class="rodape">
+    <span id="rodape-actualizado"></span>
+    <span>Sem dados clínicos de doentes. </span>
+    <button id="btn-modo-edicao" class="ligacao-btn">Modo de edição</button>
+  </footer>
+
+  <dialog id="dialogo" aria-labelledby="dialogo-titulo">
+    <div class="dialogo-corpo"></div>
+  </dialog>
+
+  <div id="aviso" role="status" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -246,3 +246,8 @@ code { background: var(--fundo); padding: 1px 5px; border-radius: 4px; font-size
 
 .evento-chip .resp, .bloco .resp { display: block; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
 .evento-chip .resp::before, .bloco .resp::before { content: "▸ "; font-weight: 400; }
+
+.alertas li.info::before { content: "ℹ "; color: var(--primaria); }
+.alertas li.info { font-weight: 600; }
+.alertas li.clicavel { cursor: pointer; }
+.alertas li.clicavel:hover { background: var(--primaria-clara); }

@@ -168,7 +168,21 @@ function alertas() {
   const porActualizar = activos.filter((e) => e.data < hoje && e.estado === 'planeada');
   if (porActualizar.length)
     lista.push({ e: porActualizar[porActualizar.length - 1], t: `${porActualizar.length} actividade(s) passada(s) ainda com o estado «Planeada».` });
-  return lista;
+  return [...proximasAreaC(), ...lista];
+}
+
+// Próximas sessões do Serviço e do CAML atribuídas à Área C (informativo, no topo dos alertas).
+function proximasAreaC() {
+  const hoje = hojeIso();
+  return [
+    ['mensal', 'Sessão do Serviço'],
+    ['caml', 'Sessão do CAML'],
+  ].map(([tipo, nome]) => {
+    const e = dados.eventos.find((x) => x.tipo === tipo && x.areaResponsavel === 'Área C' && x.data >= hoje && x.estado !== 'cancelada');
+    return e
+      ? { e, info: true, t: `Próxima ${nome} atribuída à Área C: ${fmtLonga(e.data)}, ${e.inicio}${e.titulo ? ' — ' + e.titulo : ''}.` }
+      : { info: true, t: `Próxima ${nome} atribuída à Área C: ainda não definida.` };
+  });
 }
 
 // --- Separador: Início -----------------------------------------------------------
@@ -205,7 +219,7 @@ function renderInicio() {
         ${proximas.length ? `<ul class="lista">${proximas.map((e) => itemLista(e)).join('')}</ul>` : '<p class="vazio">Sem actividades agendadas.</p>'}
       </section>
       <section class="cartao"><h3>Alertas (${al.length})</h3>
-        ${al.length ? `<ul class="lista alertas">${al.slice(0, 12).map((a) => `<li>${esc(a.t)}</li>`).join('')}</ul>${al.length > 12 ? `<p class="vazio">E mais ${al.length - 12}.</p>` : ''}` : '<p class="vazio">Sem alertas.</p>'}
+        ${al.length ? `<ul class="lista alertas">${al.slice(0, 14).map((a) => (a.info ? `<li class="info ${a.e ? 'clicavel' : ''}" ${a.e ? `data-ev="${esc(a.e.id)}"` : ''}>${esc(a.t)}</li>` : `<li>${esc(a.t)}</li>`)).join('')}</ul>${al.length > 14 ? `<p class="vazio">E mais ${al.length - 14}.</p>` : ''}` : '<p class="vazio">Sem alertas.</p>'}
       </section>
       <section class="cartao"><h3>Por tipo de actividade em ${ano}</h3>
         <table><thead><tr><th>Tipo</th><th class="num">Previstas</th><th class="num">Realizadas</th></tr></thead><tbody>
@@ -389,11 +403,9 @@ function renderTipo(tipo) {
       ? ['Patrocinador', 'Conflitos de interesse']
       : tipo === 'visita'
         ? ['Enfermaria', 'Responsável']
-        : tipo === 'mensal'
-          ? ['Área responsável', 'Moderador']
-          : tipo === 'clinica'
-            ? ['Sector responsável', 'Moderador']
-            : ['Moderador'];
+        : responsavel({ tipo })
+          ? [responsavel({ tipo }).rotulo, 'Moderador']
+          : ['Moderador'];
   const celExtra = (e) =>
     tipo === 'externa'
       ? `<td>${esc(e.patrocinador || '—')}</td><td>${e.declaracaoConflitos ? 'Declarados' : '<span class="vazio">Por registar</span>'}</td>`
@@ -499,6 +511,7 @@ function renderEstatisticas() {
     return m;
   };
   const areas = porResp('mensal');
+  const areasCaml = porResp('caml');
   const setores = porResp('clinica');
   const visitas = new Map(ENFERMARIAS.map((en) => [en, doAno.filter((e) => e.tipo === 'visita' && e.enfermaria === en && e.estado === 'realizada').length]));
 
@@ -524,6 +537,7 @@ function renderEstatisticas() {
       <section class="cartao"><h3>Sessões externas por patrocinador</h3>${barrasH(patrocinadores)}</section>
       <section class="cartao"><h3>Sessões clínicas por sector responsável</h3>${barrasH(setores)}</section>
       <section class="cartao"><h3>Sessões mensais por área responsável</h3>${barrasH(areas)}</section>
+      <section class="cartao"><h3>Sessões do CAML por área responsável</h3>${barrasH(areasCaml)}</section>
       <section class="cartao"><h3>Visitas clínicas realizadas por enfermaria</h3>${barrasH(visitas)}</section>
     </div>`;
 }
@@ -699,7 +713,7 @@ function mostrarFormulario(id, tipoNovo, base) {
       <label class="largo">Tema ou título<input name="titulo" value="${esc(e.titulo)}"></label>
       <div class="largo linhas-dinamicas" data-lista="oradores"><label>Orador(es)</label>${(e.oradores?.length ? e.oradores : [{}]).map(linhaOrador).join('')}
         <button type="button" class="btn" data-acrescentar="orador">+ Orador</button></div>
-      <div class="largo so-tipo destaque-campo" data-so="mensal" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+      <div class="largo so-tipo destaque-campo" data-so="mensal caml" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <label><b>Área responsável</b><select name="areaResponsavel" data-resp-select><option value="">— Seleccionar —</option>${AREAS.map((a) => `<option ${a === e.areaResponsavel ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         <label data-so-outra>Indique qual<input name="areaOutra" value="${esc(e.areaOutra)}" placeholder="Outro serviço, unidade…"></label>
       </div>
@@ -732,7 +746,7 @@ function actualizarFormulario() {
   const f = $('[data-form-evento]', dialogo);
   if (!f) return;
   const tipo = f.tipo.value;
-  for (const el of f.querySelectorAll('.so-tipo')) el.style.display = el.dataset.so === tipo ? 'grid' : 'none';
+  for (const el of f.querySelectorAll('.so-tipo')) el.style.display = el.dataset.so.split(' ').includes(tipo) ? 'grid' : 'none';
   for (const sel of f.querySelectorAll('[data-resp-select]')) {
     const outra = sel.closest('.so-tipo').querySelector('[data-so-outra]');
     outra.style.visibility = sel.value === 'Outro' ? 'visible' : 'hidden';
@@ -770,7 +784,7 @@ function lerFormulario(f) {
     anexos: anexosU.map((u, i) => ({ nome: anexosN[i].trim(), url: u.trim() })).filter((a) => a.url),
   };
   if (tipo === 'externa') Object.assign(e, { patrocinador: fd.get('patrocinador').trim(), declaracaoConflitos: fd.get('declaracaoConflitos') === 'on' });
-  if (tipo === 'mensal') Object.assign(e, { areaResponsavel: fd.get('areaResponsavel') || '', areaOutra: fd.get('areaResponsavel') === 'Outro' ? (fd.get('areaOutra') || '').trim() : '' });
+  if (tipo === 'mensal' || tipo === 'caml') Object.assign(e, { areaResponsavel: fd.get('areaResponsavel') || '', areaOutra: fd.get('areaResponsavel') === 'Outro' ? (fd.get('areaOutra') || '').trim() : '' });
   if (tipo === 'clinica') Object.assign(e, { setorResponsavel: fd.get('setorResponsavel') || '', setorOutro: fd.get('setorResponsavel') === 'Outro' ? (fd.get('setorOutro') || '').trim() : '' });
   if (tipo === 'visita') Object.assign(e, { enfermaria: fd.get('enfermaria'), responsavel: fd.get('responsavel').trim() });
   return { e, trocar: fd.get('trocar') === 'on' };

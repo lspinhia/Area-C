@@ -243,7 +243,7 @@ export function gerarAno(ano, config = {}, existentes = []) {
 
 // Responsável de uma sessão: área (Sessão Mensal) ou sector (Sessão Clínica).
 export function responsavel(e) {
-  if (e.tipo === 'mensal') {
+  if (e.tipo === 'mensal' || e.tipo === 'caml') {
     const v = e.areaResponsavel === 'Outro' ? e.areaOutra || 'Outro' : e.areaResponsavel || '';
     return { rotulo: 'Área responsável', valor: v, bruto: e.areaResponsavel || '' };
   }

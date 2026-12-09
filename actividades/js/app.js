@@ -282,6 +282,7 @@ function renderCalendario() {
       <button class="btn" data-modo="semana" aria-pressed="${vista.calModo === 'semana'}">Semana</button>
       <button class="btn" data-modo="mes" aria-pressed="${vista.calModo === 'mes'}">Mês</button>
       <button class="btn" data-ics-filtro>Exportar .ics</button>
+      <button class="btn" data-pdf>Exportar PDF</button>
       ${edicao ? '<button class="btn btn-primario" data-novo>+ Nova</button>' : ''}
     </div>
     <div class="barra">${chips}</div>
@@ -446,6 +447,7 @@ function renderTipo(tipo) {
       <div class="barra" style="margin:0">
         ${edicao ? `<button class="btn btn-primario" data-novo="${tipo}">+ Nova</button>` : ''}
         <button class="btn" data-ics-tipo="${tipo}">Exportar .ics</button>
+        <button class="btn" data-pdf="${tipo}">Exportar PDF</button>
         <button class="btn" data-copiar="${esc(urlIcs(tipo))}" title="Endereço para subscrever apenas este tipo">Copiar subscrição</button>
       </div>
     </div>
@@ -540,6 +542,7 @@ function renderEstatisticas() {
       <div class="barra" style="margin:0">
         <label>Ano <select data-campo-vista="anoEstat">${anos().map((a) => `<option ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         <button class="btn" data-csv>Exportar para Excel (CSV)</button>
+        <button class="btn" data-pdf>Exportar lista em PDF</button>
         <button class="btn" data-imprimir>Imprimir / PDF</button>
       </div>
     </div>
@@ -574,6 +577,98 @@ function exportarCsv() {
     ].map(q).join(';'));
   descarregar(`actividades-${ano}.csv`, '﻿' + [cab.map(q).join(';'), ...linhas].join('\r\n'), 'text/csv;charset=utf-8');
 }
+
+// --- Exportação da lista de sessões em PDF (impressão do navegador → «Guardar como PDF») --------
+const SIMB_ESTADO = { planeada: '○', realizada: '✔', adiada: '↷', cancelada: '✖' };
+const nomeMes = (a, m) => new Intl.DateTimeFormat('pt-PT', { month: 'long' }).format(new Date(a, m, 1));
+
+function abrirPdf(tipoInicial) {
+  const ano = vista.ano || anoPorDefeito();
+  const mesesCom = new Set(dados.eventos.filter((e) => e.data.startsWith(String(ano))).map((e) => Number(e.data.slice(5, 7)) - 1));
+  abrirDialogo(`
+    <button class="btn fechar" data-fechar aria-label="Fechar">✕</button>
+    <h2 id="dialogo-titulo">Exportar lista de sessões em PDF</h2>
+    <p style="color:var(--suave);margin-top:0">Escolha o ano, os meses e os tipos de sessão. Por defeito, entram todos. Na janela seguinte, escolha «Guardar como PDF» como destino.</p>
+    <label>Ano <select id="pdf-ano">${anos().map((a) => `<option ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+    <fieldset class="pdf-grupo"><legend>Meses</legend>
+      <div class="chips" id="pdf-meses">${[...Array(12)].map((_, m) => `<label class="chip"><input type="checkbox" name="pdf-mes" value="${m}" checked>${esc(nomeMes(ano, m))}${mesesCom.has(m) ? '' : ' <small>(vazio)</small>'}</label>`).join('')}</div>
+      <div class="barra" style="margin:6px 0 0"><button type="button" class="btn" data-pdf-todos="pdf-mes" data-valor="1">Todos</button><button type="button" class="btn" data-pdf-todos="pdf-mes" data-valor="0">Nenhum</button></div>
+    </fieldset>
+    <fieldset class="pdf-grupo"><legend>Tipos de sessão</legend>
+      <div class="chips">${TIPOS_SESSAO.map((t) => `<label class="chip"><input type="checkbox" name="pdf-tipo" value="${t}" ${!tipoInicial || tipoInicial === 'true' || tipoInicial === '' || tipoInicial === t ? 'checked' : ''}><i class="ponto" style="--c:${TIPOS[t].cor}"></i>${esc(TIPOS[t].curto)}</label>`).join('')}</div>
+      <div class="barra" style="margin:6px 0 0"><button type="button" class="btn" data-pdf-todos="pdf-tipo" data-valor="1">Todos</button><button type="button" class="btn" data-pdf-todos="pdf-tipo" data-valor="0">Nenhum</button></div>
+    </fieldset>
+    <label class="linha"><input type="checkbox" id="pdf-canceladas" checked> Incluir sessões canceladas e adiadas</label>
+    <div class="accoes"><button type="button" class="btn" data-fechar>Cancelar</button><button type="button" class="btn btn-primario" data-pdf-gerar>Gerar PDF</button></div>`);
+  $('#pdf-ano', dialogo).addEventListener('change', (ev) => {
+    const a = Number(ev.target.value);
+    const com = new Set(dados.eventos.filter((e) => e.data.startsWith(String(a))).map((e) => Number(e.data.slice(5, 7)) - 1));
+    dialogo.querySelectorAll('input[name="pdf-mes"]').forEach((c, m) => {
+      c.parentElement.innerHTML = `<input type="checkbox" name="pdf-mes" value="${m}" ${c.checked ? 'checked' : ''}>${esc(nomeMes(a, m))}${com.has(m) ? '' : ' <small>(vazio)</small>'}`;
+    });
+  });
+}
+
+function construirImpressao({ ano, meses, tipos, canceladas }) {
+  const evs = dados.eventos
+    .filter((e) => e.data.startsWith(String(ano)) && meses.includes(Number(e.data.slice(5, 7)) - 1) && tipos.includes(e.tipo) && (canceladas || !['cancelada', 'adiada'].includes(e.estado)))
+    .sort(ordenar);
+  const fer = feriadosMapa();
+  const diaSem = (s) => new Intl.DateTimeFormat('pt-PT', { weekday: 'short' }).format(deIso(s)).replace('.', '');
+  const linhas = (lista) =>
+    lista
+      .map((e) => {
+        const r = responsavel(e);
+        const f = fer.get(e.data);
+        return `<tr class="${e.estado === 'cancelada' ? 'canc' : ''}" style="--c:${cor(e)}">
+          <td class="d"><b>${deIso(e.data).getDate()}</b> <span>${esc(diaSem(e.data))}</span></td>
+          <td class="h">${esc(e.inicio)}–${esc(e.fim)}</td>
+          <td class="t"><i class="pt" style="background:${cor(e)}"></i>${esc(TIPOS[e.tipo].curto)}</td>
+          <td>${esc(e.titulo) || '<span class="v">—</span>'}${f && !f.facultativo ? ` <small class="fer">⚑ ${esc(f.nome)}</small>` : ''}</td>
+          <td>${esc(oradoresTexto(e)) || '<span class="v">—</span>'}${e.moderador ? `<br><small>Moderação: ${esc(e.moderador)}</small>` : ''}${e.patrocinador ? `<br><small>Patrocínio: ${esc(e.patrocinador)}</small>` : ''}</td>
+          <td>${r && r.valor ? `<span class="rp" style="--rc:${r.cor || '#6B7280'}">${esc(r.valor)}</span>` : r ? '<span class="v">—</span>' : ''}${e.tipo === 'visita' && e.responsavel ? `<br><small>${esc(e.responsavel)}</small>` : ''}</td>
+          <td>${esc(e.local) || ''}</td>
+          <td class="s"><span class="es ${e.estado}">${SIMB_ESTADO[e.estado] || ''}</span> ${esc(ESTADOS[e.estado])}</td></tr>`;
+      })
+      .join('');
+  let corpo = '';
+  for (const m of [...meses].sort((a, b) => a - b)) {
+    const doMes = evs.filter((e) => Number(e.data.slice(5, 7)) - 1 === m);
+    if (!doMes.length) continue;
+    corpo += `<section class="mes-imp"><h2 class="cap">${esc(nomeMes(ano, m))} de ${ano} <small>${doMes.length} sessões</small></h2>
+      <table><thead><tr><th>Dia</th><th>Hora</th><th>Tipo</th><th>Tema</th><th>Orador(es)</th><th>Sector / área</th><th>Local</th><th>Estado</th></tr></thead><tbody>${linhas(doMes)}</tbody></table></section>`;
+  }
+  const mesesTxt = meses.length === 12 ? 'todos os meses' : [...meses].sort((a, b) => a - b).map((m) => nomeMes(ano, m)).join(', ');
+  const tiposTxt = tipos.length === TIPOS_SESSAO.length ? 'todos os tipos' : tipos.map((t) => TIPOS[t].curto).join(', ');
+  const legenda = `<div class="leg-imp">${TIPOS_SESSAO.filter((t) => tipos.includes(t)).map((t) => `<span><i class="pt" style="background:${TIPOS[t].cor}"></i>${esc(TIPOS[t].nome)}</span>`).join('')}
+    <span><b class="es realizada">✔</b> Realizada</span><span><b class="es planeada">○</b> Planeada</span><span><b class="es adiada">↷</b> Adiada</span><span><b class="es cancelada">✖</b> Cancelada</span><span>⚑ Feriado</span></div>`;
+  return `<header class="cab-imp"><img src="icons/icone-192.png" alt="" width="54" height="54"><div><h1>Actividades Formativas e Científicas — ${ano}</h1>
+    <p>Serviço de Medicina Interna · Área C · ULS Santa Maria</p><p class="fil">Meses: ${esc(mesesTxt)} · Tipos: ${esc(tiposTxt)} · ${evs.length} sessões · Emitido em ${esc(new Intl.DateTimeFormat('pt-PT', { dateStyle: 'long' }).format(new Date()))}</p></div></header>${legenda}${corpo || '<p class="v">Sem sessões para os critérios escolhidos.</p>'}`;
+}
+
+function gerarPdf() {
+  const ano = Number($('#pdf-ano', dialogo).value);
+  const meses = [...dialogo.querySelectorAll('input[name="pdf-mes"]:checked')].map((c) => Number(c.value));
+  const tipos = [...dialogo.querySelectorAll('input[name="pdf-tipo"]:checked')].map((c) => c.value);
+  if (!meses.length || !tipos.length) return avisar('Escolha pelo menos um mês e um tipo de sessão.');
+  const canceladas = $('#pdf-canceladas', dialogo).checked;
+  dialogo.close();
+  let c = $('#impressao');
+  if (!c) {
+    c = document.createElement('div');
+    c.id = 'impressao';
+    document.body.append(c);
+  }
+  c.innerHTML = construirImpressao({ ano, meses, tipos, canceladas });
+  document.body.classList.add('a-imprimir');
+  const limpar = () => {
+    document.body.classList.remove('a-imprimir');
+    window.removeEventListener('afterprint', limpar);
+  };
+  window.addEventListener('afterprint', limpar);
+  setTimeout(() => window.print(), 150);
+}
+window.__construirImpressao = construirImpressao; // diagnóstico
 
 // --- Separador: Edição -----------------------------------------------------------------
 function configGithub() {
@@ -912,6 +1007,12 @@ document.addEventListener('click', async (ev) => {
     const e = dados.eventos.find((x) => x.id === d.icsUm);
     return exportarIcs([e], `${e.id}.ics`);
   }
+  if ('pdf' in d) return abrirPdf(d.pdf);
+  if ('pdfGerar' in d) return gerarPdf();
+  if ('pdfTodos' in d) {
+    for (const c of dialogo.querySelectorAll(`input[name="${d.pdfTodos}"]`)) c.checked = d.valor === '1';
+    return;
+  }
   if ('csv' in d) return exportarCsv();
   if ('imprimir' in d) return window.print();
   if ('exportarJson' in d) return descarregar('actividades.json', JSON.stringify(dados, null, 2) + '\n', 'application/json');
@@ -1063,8 +1164,6 @@ const FONTES = {
   '': { nome: 'Predefinida', teste: null },
   arial: { nome: 'Arial', teste: 'Arial' },
   'arial-narrow': { nome: 'Arial Narrow', teste: 'Arial Narrow' },
-  aptos: { nome: 'Aptos', teste: 'Aptos' },
-  'aptos-narrow': { nome: 'Aptos Narrow', teste: 'Aptos Narrow' },
 };
 function fonteInstalada(nome) {
   if (!nome) return true;

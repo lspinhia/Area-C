@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "actualizado": "2026-12-09T11:27:36.868Z",
+  "actualizado": "2026-12-09T11:52:30.761Z",
   "configuracao": {
     "horarios": {
       "clinica": {
@@ -95,7 +95,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "areaResponsavel": "Área A",
+      "areaOutra": ""
     },
     {
       "id": "clinica-2027-02-02",
@@ -113,9 +115,9 @@
       "anexos": []
     },
     {
-      "id": "externa-2027-02-09",
+      "id": "externa-2027-02-16",
       "tipo": "externa",
-      "data": "2027-02-09",
+      "data": "2027-02-16",
       "inicio": "12:00",
       "fim": "13:00",
       "titulo": "",
@@ -128,21 +130,6 @@
       "anexos": [],
       "patrocinador": "",
       "declaracaoConflitos": false
-    },
-    {
-      "id": "clinica-2027-02-16",
-      "tipo": "clinica",
-      "data": "2027-02-16",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
     },
     {
       "id": "clinica-2027-02-23",
@@ -172,7 +159,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "areaResponsavel": "Área B",
+      "areaOutra": ""
     },
     {
       "id": "clinica-2027-03-02",
@@ -234,7 +223,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "Data ajustada: 2027-03-26 é feriado (Sexta-feira Santa).",
-      "anexos": []
+      "anexos": [],
+      "areaResponsavel": "Área C",
+      "areaOutra": ""
     },
     {
       "id": "clinica-2027-03-23",
@@ -341,7 +332,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "areaResponsavel": "Área D",
+      "areaOutra": ""
     },
     {
       "id": "clinica-2027-05-04",
@@ -436,9 +429,26 @@
       "anexos": []
     },
     {
-      "id": "externa-2027-06-08",
-      "tipo": "externa",
+      "id": "clinica-2027-06-08",
+      "tipo": "clinica",
       "data": "2027-06-08",
+      "inicio": "12:00",
+      "fim": "13:00",
+      "titulo": "",
+      "oradores": [],
+      "moderador": "",
+      "local": "",
+      "ligacao": "",
+      "estado": "planeada",
+      "notas": "",
+      "anexos": [],
+      "setorResponsavel": "",
+      "setorOutro": ""
+    },
+    {
+      "id": "externa-2027-06-15",
+      "tipo": "externa",
+      "data": "2027-06-15",
       "inicio": "12:00",
       "fim": "13:00",
       "titulo": "",
@@ -451,21 +461,6 @@
       "anexos": [],
       "patrocinador": "",
       "declaracaoConflitos": false
-    },
-    {
-      "id": "clinica-2027-06-15",
-      "tipo": "clinica",
-      "data": "2027-06-15",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
     },
     {
       "id": "clinica-2027-06-22",
@@ -513,209 +508,8 @@
       "anexos": []
     },
     {
-      "id": "clinica-2027-07-06",
-      "tipo": "clinica",
-      "data": "2027-07-06",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
-    },
-    {
-      "id": "externa-2027-07-13",
+      "id": "externa-2027-09-21",
       "tipo": "externa",
-      "data": "2027-07-13",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": [],
-      "patrocinador": "",
-      "declaracaoConflitos": false
-    },
-    {
-      "id": "clinica-2027-07-20",
-      "tipo": "clinica",
-      "data": "2027-07-20",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
-    },
-    {
-      "id": "clinica-2027-07-27",
-      "tipo": "clinica",
-      "data": "2027-07-27",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
-    },
-    {
-      "id": "mensal-2027-07-30",
-      "tipo": "mensal",
-      "data": "2027-07-30",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
-    },
-    {
-      "id": "clinica-2027-08-03",
-      "tipo": "clinica",
-      "data": "2027-08-03",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
-    },
-    {
-      "id": "externa-2027-08-10",
-      "tipo": "externa",
-      "data": "2027-08-10",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": [],
-      "patrocinador": "",
-      "declaracaoConflitos": false
-    },
-    {
-      "id": "clinica-2027-08-17",
-      "tipo": "clinica",
-      "data": "2027-08-17",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
-    },
-    {
-      "id": "clinica-2027-08-24",
-      "tipo": "clinica",
-      "data": "2027-08-24",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
-    },
-    {
-      "id": "mensal-2027-08-27",
-      "tipo": "mensal",
-      "data": "2027-08-27",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
-    },
-    {
-      "id": "clinica-2027-08-31",
-      "tipo": "clinica",
-      "data": "2027-08-31",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
-    },
-    {
-      "id": "clinica-2027-09-07",
-      "tipo": "clinica",
-      "data": "2027-09-07",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
-    },
-    {
-      "id": "externa-2027-09-14",
-      "tipo": "externa",
-      "data": "2027-09-14",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": [],
-      "patrocinador": "",
-      "declaracaoConflitos": false
-    },
-    {
-      "id": "clinica-2027-09-21",
-      "tipo": "clinica",
       "data": "2027-09-21",
       "inicio": "12:00",
       "fim": "13:00",
@@ -726,7 +520,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "patrocinador": "",
+      "declaracaoConflitos": false
     },
     {
       "id": "mensal-2027-09-24",
@@ -741,7 +537,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "areaResponsavel": "Área A",
+      "areaOutra": ""
     },
     {
       "id": "clinica-2027-09-28",
@@ -818,7 +616,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "areaResponsavel": "Área B",
+      "areaOutra": ""
     },
     {
       "id": "clinica-2027-11-02",
@@ -895,7 +695,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "areaResponsavel": "Área C",
+      "areaOutra": ""
     },
     {
       "id": "clinica-2027-11-30",
@@ -945,39 +747,9 @@
       "declaracaoConflitos": false
     },
     {
-      "id": "clinica-2027-12-21",
-      "tipo": "clinica",
-      "data": "2027-12-21",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
-    },
-    {
-      "id": "clinica-2027-12-28",
-      "tipo": "clinica",
-      "data": "2027-12-28",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
-    },
-    {
       "id": "mensal-2027-12-31",
       "tipo": "mensal",
-      "data": "2027-12-31",
+      "data": "2027-12-17",
       "inicio": "12:00",
       "fim": "13:00",
       "titulo": "",
@@ -987,7 +759,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "areaResponsavel": "Área D",
+      "areaOutra": ""
     }
   ]
 }

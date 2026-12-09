@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "actualizado": "2026-12-09T11:52:30.761Z",
+  "actualizado": "2026-12-09T11:56:57.898Z",
   "configuracao": {
     "horarios": {
       "clinica": {
@@ -65,7 +65,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "1-D",
+      "setorOutro": ""
     },
     {
       "id": "clinica-2027-01-26",
@@ -80,7 +82,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "2-A",
+      "setorOutro": ""
     },
     {
       "id": "mensal-2027-01-29",
@@ -112,7 +116,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "2-C",
+      "setorOutro": ""
     },
     {
       "id": "externa-2027-02-16",
@@ -144,7 +150,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "1-D",
+      "setorOutro": ""
     },
     {
       "id": "mensal-2027-02-26",
@@ -176,7 +184,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "2-A",
+      "setorOutro": ""
     },
     {
       "id": "externa-2027-03-09",
@@ -208,7 +218,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "UCIMI",
+      "setorOutro": ""
     },
     {
       "id": "mensal-2027-03-19",
@@ -240,7 +252,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "1-D",
+      "setorOutro": ""
     },
     {
       "id": "clinica-2027-03-30",
@@ -255,7 +269,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "2-A",
+      "setorOutro": ""
     },
     {
       "id": "clinica-2027-04-06",
@@ -270,7 +286,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "2-C",
+      "setorOutro": ""
     },
     {
       "id": "externa-2027-04-13",
@@ -302,7 +320,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "1-D",
+      "setorOutro": ""
     },
     {
       "id": "clinica-2027-04-27",
@@ -317,7 +337,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "2-A",
+      "setorOutro": ""
     },
     {
       "id": "mensal-2027-04-30",
@@ -349,7 +371,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "UCIMI",
+      "setorOutro": ""
     },
     {
       "id": "externa-2027-05-11",
@@ -381,7 +405,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "1-D",
+      "setorOutro": ""
     },
     {
       "id": "clinica-2027-05-25",
@@ -396,7 +422,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "2-A",
+      "setorOutro": ""
     },
     {
       "id": "mensal-2027-05-28",
@@ -426,7 +454,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "2-C",
+      "setorOutro": ""
     },
     {
       "id": "clinica-2027-06-08",
@@ -442,7 +472,7 @@
       "estado": "planeada",
       "notas": "",
       "anexos": [],
-      "setorResponsavel": "",
+      "setorResponsavel": "1-D",
       "setorOutro": ""
     },
     {
@@ -475,7 +505,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "2-A",
+      "setorOutro": ""
     },
     {
       "id": "mensal-2027-06-25",
@@ -505,7 +537,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "UCIMI",
+      "setorOutro": ""
     },
     {
       "id": "externa-2027-09-21",
@@ -554,7 +588,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "1-D",
+      "setorOutro": ""
     },
     {
       "id": "externa-2027-10-12",
@@ -586,7 +622,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "2-A",
+      "setorOutro": ""
     },
     {
       "id": "clinica-2027-10-26",
@@ -601,7 +639,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "2-C",
+      "setorOutro": ""
     },
     {
       "id": "mensal-2027-10-29",
@@ -633,7 +673,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "1-D",
+      "setorOutro": ""
     },
     {
       "id": "externa-2027-11-09",
@@ -665,7 +707,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "2-A",
+      "setorOutro": ""
     },
     {
       "id": "clinica-2027-11-23",
@@ -680,7 +724,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "UCIMI",
+      "setorOutro": ""
     },
     {
       "id": "mensal-2027-11-26",
@@ -712,7 +758,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "1-D",
+      "setorOutro": ""
     },
     {
       "id": "clinica-2027-12-07",
@@ -727,7 +775,9 @@
       "ligacao": "",
       "estado": "planeada",
       "notas": "",
-      "anexos": []
+      "anexos": [],
+      "setorResponsavel": "2-A",
+      "setorOutro": ""
     },
     {
       "id": "externa-2027-12-14",

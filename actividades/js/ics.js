@@ -51,7 +51,7 @@ export function tituloEvento(e) {
   return `${t}${area}${extra}${e.titulo ? ': ' + e.titulo : ''}`;
 }
 
-export function gerarIcs(eventos, nomeCalendario = 'Actividades formativas — Medicina Interna, Área C') {
+export function gerarIcs(eventos, nomeCalendario = 'Actividades formativas e científicas — Medicina Interna, Área C') {
   const agora = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
   const linhas = [
     'BEGIN:VCALENDAR',

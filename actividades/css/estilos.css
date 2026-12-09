@@ -297,8 +297,6 @@ tr[style*="--rc"] td:first-child { box-shadow: inset 4px 0 0 var(--rc); }
 /* Tipos de letra seleccionáveis (instaladas no dispositivo; sem ficheiros de letra incluídos) */
 :root[data-fonte="arial"] { --fonte: Arial, "Liberation Sans", Helvetica, sans-serif; }
 :root[data-fonte="arial-narrow"] { --fonte: "Arial Narrow", "Liberation Sans Narrow", "Nimbus Sans Narrow", Arial, sans-serif; }
-:root[data-fonte="aptos"] { --fonte: Aptos, "Segoe UI", system-ui, sans-serif; }
-:root[data-fonte="aptos-narrow"] { --fonte: "Aptos Narrow", Aptos, "Arial Narrow", sans-serif; }
 .sel-fonte select { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 8px; min-height: 36px; padding: 0 6px; font-size: .88rem; max-width: 150px; }
 .sel-fonte select option { color: #1b2430; background: #fff; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -308,4 +306,43 @@ tr[style*="--rc"] td:first-child { box-shadow: inset 4px 0 0 var(--rc); }
   .sel-fonte { flex: 1; min-width: 0; }
   .sel-fonte select { width: 100%; max-width: none; font-size: .85rem; }
   .btn-tema { flex: 0 0 auto; }
+}
+
+/* Exportação em PDF */
+#impressao { display: none; }
+.pdf-grupo { border: 1px solid var(--linha); border-radius: 10px; margin: 12px 0; padding: 8px 12px 10px; }
+.pdf-grupo legend { font-size: .85rem; color: var(--suave); padding: 0 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip small { color: var(--suave); }
+@page { size: A4 landscape; margin: 12mm 10mm 14mm; @bottom-center { content: "Página " counter(page) " de " counter(pages); font: 8pt sans-serif; color: #555; } }
+@media print {
+  body.a-imprimir > *:not(#impressao) { display: none !important; }
+  body.a-imprimir #impressao { display: block; }
+  body.a-imprimir { background: #fff; color: #111; font: 9.5pt/1.3 Arial, "Liberation Sans", sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #impressao .cab-imp { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #123a6b; padding-bottom: 8px; margin-bottom: 8px; }
+  #impressao .cab-imp img { border-radius: 12px; }
+  #impressao h1 { font-size: 16pt; margin: 0; color: #123a6b; }
+  #impressao .cab-imp p { margin: 1px 0; font-size: 9pt; color: #333; }
+  #impressao .cab-imp .fil { color: #555; font-size: 8pt; }
+  #impressao .leg-imp { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 8pt; color: #333; margin-bottom: 8px; }
+  #impressao .pt { display: inline-block; width: 8pt; height: 8pt; border-radius: 50%; margin-right: 4pt; vertical-align: -1pt; }
+  #impressao .mes-imp { break-inside: auto; margin-bottom: 10px; }
+  #impressao h2 { font-size: 12pt; margin: 8px 0 4px; color: #123a6b; border-bottom: 1px solid #c8d3e0; }
+  #impressao h2 small { font-weight: 400; color: #666; font-size: 8pt; margin-left: 6px; }
+  #impressao table { width: 100%; border-collapse: collapse; font-size: 8.8pt; }
+  #impressao thead { display: table-header-group; }
+  #impressao th { text-align: left; background: #eaf0f7; color: #123a6b; padding: 3px 5px; font-size: 8pt; }
+  #impressao td { padding: 3px 5px; border-bottom: 1px solid #dde3ea; vertical-align: top; }
+  #impressao tr { break-inside: avoid; }
+  #impressao td:first-child { border-left: 3px solid var(--c); white-space: nowrap; }
+  #impressao td.h, #impressao td.t, #impressao td.s { white-space: nowrap; }
+  #impressao td.d span { color: #666; text-transform: capitalize; }
+  #impressao tr.canc td { color: #777; }
+  #impressao tr.canc td:nth-child(4) { text-decoration: line-through; }
+  #impressao small { color: #555; font-size: 7.6pt; }
+  #impressao .fer { color: #8a5a00; }
+  #impressao .v { color: #999; }
+  #impressao .rp { display: inline-block; padding: 0 6px; border: 1px solid var(--rc); border-radius: 8px; background: color-mix(in srgb, var(--rc) 16%, #fff); font-weight: 700; font-size: 8pt; }
+  #impressao .es { font-weight: 700; }
+  #impressao .es.realizada { color: #1e6b3a; } #impressao .es.cancelada { color: #b3261e; } #impressao .es.adiada { color: #8a5a00; } #impressao .es.planeada { color: #555; }
 }

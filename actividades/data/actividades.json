@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "actualizado": "2026-12-09T11:08:55.244Z",
+  "actualizado": "2026-12-09T11:27:36.868Z",
   "configuracao": {
     "horarios": {
       "clinica": {
@@ -35,21 +35,6 @@
     "pausas": []
   },
   "eventos": [
-    {
-      "id": "clinica-2027-01-05",
-      "tipo": "clinica",
-      "data": "2027-01-05",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
-    },
     {
       "id": "externa-2027-01-12",
       "tipo": "externa",

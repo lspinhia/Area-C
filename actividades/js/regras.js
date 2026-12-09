@@ -34,6 +34,8 @@ export const TIPOS = {
   },
 };
 
+export const AREAS = ['Área A', 'Área B', 'Área C', 'Área D, Direcção', 'Outro'];
+
 export const ENFERMARIAS = ['Medicina 1-D', 'Medicina 2-A', 'Medicina 2-C'];
 
 export const ESTADOS = {
@@ -151,6 +153,7 @@ function novaSessao(tipo, data, config, notas = '') {
     notas,
     anexos: [],
     ...(tipo === 'externa' ? { patrocinador: '', declaracaoConflitos: false } : {}),
+    ...(tipo === 'mensal' ? { areaResponsavel: '', areaOutra: '' } : {}),
   };
 }
 

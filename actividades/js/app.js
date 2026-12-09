@@ -111,7 +111,8 @@ const respTexto = (e) => responsavel(e)?.valor || '';
 // Etiqueta curta para títulos do calendário: tipo + responsável.
 const nomeCurto = (e) => (e.tipo === 'visita' ? 'Visita ' + (e.enfermaria || '').replace('Medicina ', '') : TIPOS[e.tipo].curto);
 const nomeCal = (e) => nomeCurto(e) + (respTexto(e) ? ' · ' + respTexto(e) : '');
-const linhaResp = (e) => (respTexto(e) ? `<span class="resp">${esc(respTexto(e))}</span>` : '');
+const estiloResp = (e) => (responsavel(e)?.cor ? `--rc:${responsavel(e).cor}` : '');
+const linhaResp = (e) => (respTexto(e) ? `<span class="resp" style="${estiloResp(e)}">${esc(respTexto(e))}</span>` : '');
 const cor = (e) => TIPOS[e.tipo]?.cor || '#666';
 const etiquetaEstado = (e) => `<span class="etiqueta ${e.estado}">${esc(ESTADOS[e.estado] || e.estado)}</span>`;
 
@@ -310,6 +311,12 @@ function vistaMes(movel) {
   return html + legenda();
 }
 
+function legendaResp(tipo) {
+  const r = responsavel({ tipo });
+  if (!r) return '';
+  return `<div class="legenda-resp" aria-label="${esc(r.rotulo)}">${r.lista.map((n) => `<span style="--rc:${r.paleta[n]}"><i></i>${esc(n)}</span>`).join('')}</div>`;
+}
+
 function legenda() {
   return `<div class="legenda">${TIPOS_SESSAO.map((t) => `<span><i class="ponto" style="--c:${TIPOS[t].cor}"></i>${esc(TIPOS[t].nome)}</span>`).join('')}<span>▨ Feriado</span></div>`;
 }
@@ -412,7 +419,7 @@ function renderTipo(tipo) {
       : tipo === 'visita'
         ? `<td>${esc(e.enfermaria || '—')}</td><td>${esc(e.responsavel || '—')}</td>`
         : responsavel(e)
-          ? `<td>${respTexto(e) ? `<span class="etiqueta area">${esc(respTexto(e))}</span>` : '<span class="vazio">Por indicar</span>'}</td><td class="ocultar-movel">${esc(e.moderador || '—')}</td>`
+          ? `<td>${respTexto(e) ? `<span class="etiqueta area" style="${estiloResp(e)}">${esc(respTexto(e))}</span>` : '<span class="vazio">Por indicar</span>'}</td><td class="ocultar-movel">${esc(e.moderador || '—')}</td>`
           : `<td class="ocultar-movel">${esc(e.moderador || '—')}</td>`;
   const porEnf =
     tipo === 'visita'
@@ -430,6 +437,7 @@ function renderTipo(tipo) {
         <button class="btn" data-copiar="${esc(urlIcs(tipo))}" title="Endereço para subscrever apenas este tipo">Copiar subscrição</button>
       </div>
     </div>
+    ${legendaResp(tipo)}
     <div class="indicadores">
       <div class="indicador"><b>${c.total - c.cancelada}</b><span>Previstas em ${vista.ano}</span></div>
       <div class="indicador"><b>${c.realizada}</b><span>Realizadas</span></div>
@@ -445,7 +453,7 @@ function renderTipo(tipo) {
     </div>
     <div class="cartao tabela-envolvente">
       ${lista.length ? `<table><thead><tr><th>Data</th><th>Hora</th><th>Tema</th><th>Orador(es)</th>${colExtra.map((h, i) => `<th class="${tipo !== 'externa' && tipo !== 'visita' && !responsavel({ tipo }) && i === 0 ? 'ocultar-movel' : responsavel({ tipo }) && i === 1 ? 'ocultar-movel' : ''}">${h}</th>`).join('')}<th>Estado</th></tr></thead><tbody>
-        ${lista.map((e) => `<tr class="clicavel" data-ev="${esc(e.id)}"><td style="white-space:nowrap">${esc(fmtCurta(e.data))}</td><td>${esc(e.inicio)}</td><td>${esc(e.titulo) || '<span class="vazio">—</span>'}</td><td>${esc(oradoresTexto(e)) || '<span class="vazio">—</span>'}</td>${celExtra(e)}<td>${etiquetaEstado(e)}</td></tr>`).join('')}
+        ${lista.map((e) => `<tr class="clicavel" data-ev="${esc(e.id)}" style="${estiloResp(e)}"><td style="white-space:nowrap">${esc(fmtCurta(e.data))}</td><td>${esc(e.inicio)}</td><td>${esc(e.titulo) || '<span class="vazio">—</span>'}</td><td>${esc(oradoresTexto(e)) || '<span class="vazio">—</span>'}</td>${celExtra(e)}<td>${etiquetaEstado(e)}</td></tr>`).join('')}
       </tbody></table>` : `<p class="vazio">${tipo === 'caml' || tipo === 'visita' ? 'Ainda não há registos. Estas actividades são introduzidas manualmente no modo de edição.' : 'Sem resultados.'}</p>`}
     </div>`;
 }
@@ -654,7 +662,7 @@ function mostrarDetalhe(id) {
   const campo = (rotulo, valor) => (valor ? `<dt>${rotulo}</dt><dd>${valor}</dd>` : '');
   abrirDialogo(`
     <button class="btn fechar" data-fechar aria-label="Fechar">✕</button>
-    ${responsavel(e) ? `<p class="destaque-area">${responsavel(e).rotulo}: <b>${esc(respTexto(e)) || 'por indicar'}</b></p>` : ''}
+    ${responsavel(e) ? `<p class="destaque-area" style="${estiloResp(e)}">${responsavel(e).rotulo}: <b>${esc(respTexto(e)) || 'por indicar'}</b></p>` : ''}
     <p style="margin:0;color:${cor(e)};font-weight:600"><i class="ponto" style="--c:${cor(e)}"></i>${esc(TIPOS[e.tipo].nome)}</p>
     <h2 id="dialogo-titulo">${esc(e.titulo || (e.tipo === 'visita' ? 'Visita clínica' : 'Tema por definir'))}</h2>
     <p class="cap" style="margin:0">${esc(fmtLonga(e.data))}, ${esc(e.inicio)}–${esc(e.fim)} ${etiquetaEstado(e)}</p>
@@ -1007,6 +1015,27 @@ $('#btn-modo-edicao').addEventListener('click', async () => {
   avisar(edicao ? 'Modo de edição activo.' : 'Modo de consulta.');
   if (edicao) location.hash = 'edicao';
   else irPara();
+});
+
+// Tema claro/escuro: automático (sistema) → claro → escuro
+const TEMAS = ['auto', 'claro', 'escuro'];
+const ROTULOS_TEMA = { auto: '◐ Automático', claro: '☀ Claro', escuro: '☾ Escuro' };
+function aplicarTema(t) {
+  if (t === 'auto') delete document.documentElement.dataset.tema;
+  else document.documentElement.dataset.tema = t;
+  $('#btn-tema').textContent = ROTULOS_TEMA[t];
+  const escuro = t === 'escuro' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  $('meta[name="theme-color"]').content = escuro ? '#0b1a2e' : '#123a6b';
+}
+let tema = localStorage.getItem('actividades-tema') || 'auto';
+if (!TEMAS.includes(tema)) tema = 'auto';
+aplicarTema(tema);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => tema === 'auto' && aplicarTema('auto'));
+$('#btn-tema').addEventListener('click', () => {
+  tema = TEMAS[(TEMAS.indexOf(tema) + 1) % TEMAS.length];
+  localStorage.setItem('actividades-tema', tema);
+  aplicarTema(tema);
+  avisar(`Tema: ${ROTULOS_TEMA[tema].slice(2).toLowerCase()}.`);
 });
 
 // Instalação (PWA)

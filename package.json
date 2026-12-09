@@ -1,0 +1,11 @@
+{
+  "name": "area-c",
+  "private": true,
+  "type": "module",
+  "description": "Aplicações e utilitários da Área C de Medicina Interna",
+  "scripts": {
+    "gerar-ano": "node ferramentas/gerar-ano.mjs",
+    "gerar-ics": "node ferramentas/gerar-ics.mjs",
+    "validar": "node ferramentas/validar.mjs"
+  }
+}

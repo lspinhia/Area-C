@@ -1,0 +1,24 @@
+// Valida o ficheiro de dados (estrutura, ids únicos, datas, horas e tipos).
+import { readFileSync } from 'node:fs';
+import { TIPOS, ESTADOS, ENFERMARIAS } from '../actividades/js/regras.js';
+
+const dados = JSON.parse(readFileSync(new URL('../actividades/data/actividades.json', import.meta.url), 'utf8'));
+const erros = [];
+const ids = new Set();
+for (const e of dados.eventos) {
+  const ref = e.id || JSON.stringify(e).slice(0, 60);
+  if (!e.id) erros.push(`Evento sem id: ${ref}`);
+  if (ids.has(e.id)) erros.push(`Id repetido: ${e.id}`);
+  ids.add(e.id);
+  if (!TIPOS[e.tipo]) erros.push(`${ref}: tipo desconhecido "${e.tipo}"`);
+  if (!ESTADOS[e.estado]) erros.push(`${ref}: estado desconhecido "${e.estado}"`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.data || '')) erros.push(`${ref}: data inválida`);
+  if (!/^\d{2}:\d{2}$/.test(e.inicio || '') || !/^\d{2}:\d{2}$/.test(e.fim || '')) erros.push(`${ref}: hora inválida`);
+  else if (e.fim <= e.inicio) erros.push(`${ref}: a hora de fim deve ser posterior à de início`);
+  if (e.tipo === 'visita' && !ENFERMARIAS.includes(e.enfermaria)) erros.push(`${ref}: enfermaria em falta ou inválida`);
+}
+if (erros.length) {
+  console.error(erros.join('\n'));
+  process.exit(1);
+}
+console.log(`Ficheiro válido: ${dados.eventos.length} eventos.`);

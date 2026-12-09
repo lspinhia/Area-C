@@ -1,0 +1,81 @@
+name: Gerar instaladores (Windows, macOS, Linux)
+
+# Manual: Actions → «Gerar instaladores» → Run workflow, indicando a versão (ex.: 1.0.0).
+# Cria a «release» vX.Y.Z com os instaladores e o ZIP portátil.
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: 'Versão (ex.: 1.0.0)'
+        required: true
+        default: '1.0.0'
+
+permissions:
+  contents: write
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node ferramentas/validar.mjs
+
+  instaladores:
+    needs: validar
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: aplicacao
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Definir versão
+        run: npm version ${{ inputs.versao }} --no-git-tag-version --allow-same-version
+      - run: npm install --no-audit --no-fund
+      - name: Gerar instaladores
+        run: npm run instaladores
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instaladores-${{ matrix.os }}
+          if-no-files-found: error
+          path: |
+            aplicacao/instaladores/*.exe
+            aplicacao/instaladores/*.dmg
+            aplicacao/instaladores/*.AppImage
+            aplicacao/instaladores/*.deb
+
+  publicar:
+    needs: instaladores
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          path: ficheiros
+          merge-multiple: true
+      - name: ZIP portátil
+        run: |
+          node ferramentas/gerar-autonomo.mjs /tmp/portatil
+          cp ferramentas/LEIA-ME-portatil.txt /tmp/portatil/LEIA-ME.txt
+          (cd /tmp/portatil && zip -q -r "$GITHUB_WORKSPACE/ficheiros/Actividades-portatil.zip" .)
+      - name: Criar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ inputs.versao }}" ficheiros/* \
+            --title "Actividades Área C ${{ inputs.versao }}" \
+            --notes-file ferramentas/NOTAS-instalacao.md

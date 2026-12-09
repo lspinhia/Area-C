@@ -1,0 +1,73 @@
+{
+  "name": "actividades-area-c",
+  "productName": "Actividades Área C",
+  "version": "1.0.0",
+  "description": "Actividades Formativas e Científicas — Medicina Interna, Área C (ULS Santa Maria)",
+  "author": "Medicina Interna, Área C",
+  "license": "UNLICENSED",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "preparar": "node ../ferramentas/gerar-autonomo.mjs app",
+    "iniciar": "npm run preparar && electron .",
+    "instaladores": "npm run preparar && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.6.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "pt.ulssm.medicina.areac.actividades",
+    "productName": "Actividades Área C",
+    "artifactName": "Actividades-Area-C-${version}-${os}-${arch}.${ext}",
+    "files": [
+      "main.js",
+      "app/Actividades-Formativas-e-Cientificas.html",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "instaladores"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "language": "2070"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.medical"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Office",
+      "maintainer": "Medicina Interna, Área C",
+      "syncDesktopName": true
+    },
+    "publish": null
+  },
+  "desktopName": "actividades-area-c.desktop",
+  "homepage": "https://lspinhia.github.io/Area-C/"
+}

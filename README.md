@@ -19,6 +19,11 @@ Exporta calendários `.ics` (subscrevíveis no Outlook, Google Calendar e Androi
 
 Depois de aberta uma vez, a aplicação funciona sem rede.
 
+### Versões para distribuir
+
+- **HTML autónomo** (um só ficheiro, offline): `node ferramentas/gerar-autonomo.mjs dist`. O sítio publica também `Actividades-Formativas-e-Cientificas.html` e `Actividades-portatil.zip` (HTML + instruções), com ligações no rodapé.
+- **Instaladores nativos** (Windows `.exe`, macOS `.dmg`, Linux `.AppImage`/`.deb`), em [`aplicacao/`](aplicacao/) (Electron): GitHub → *Actions → Gerar instaladores → Run workflow*, indicando a versão. Cria uma *release* com os instaladores e o ZIP. Não estão assinados digitalmente (ver `ferramentas/NOTAS-instalacao.md`). Localmente: `cd aplicacao && npm install && npm run instaladores`.
+
 ### Como editar os dados
 
 Todos os dados estão em [`actividades/data/actividades.json`](actividades/data/actividades.json).

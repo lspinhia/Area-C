@@ -70,7 +70,7 @@ jobs:
         shell: bash
         run: |
           mkdir -p ../saida
-          find src-tauri/target -path '*/release/bundle/*' -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' \) -exec cp {} ../saida/ \;
+          find src-tauri/target -path '*/release/bundle/*' -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' \) ! -name 'linuxdeploy*' -exec cp {} ../saida/ \;
           ls -la ../saida
       - uses: actions/upload-artifact@v4
         with:

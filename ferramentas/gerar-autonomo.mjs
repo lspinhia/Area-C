@@ -22,10 +22,11 @@ if (/^\s*(import|export)\s/m.test(js)) throw new Error('Sobrou import/export no 
 const imagens = {
   'img/area-cool-1x1.webp': uri('img/area-cool-1x1.webp', 'image/webp'),
   'img/area-cool-banner.webp': uri('img/area-cool-banner.webp', 'image/webp'),
-  'icons/icone-192.png': uri('icons/icone-192.png', 'image/png'),
 };
+const icone = uri('icons/icone-192.png', 'image/png'); // incluído uma só vez (no cabeçalho)
 const trocarImagens = (txt) => Object.entries(imagens).reduce((t, [k, v]) => t.split(k).join(v), txt);
-js = trocarImagens(js);
+js = trocarImagens(js).split('icons/icone-192.png').join('${document.querySelector(\'.topo img\').src}');
+js = `document.head.insertAdjacentHTML('beforeend', '<link rel="icon" href="' + document.querySelector('.topo img').src + '">');\n${js}`;
 const css = trocarImagens(ler('css/estilos.css'));
 
 // 3. Dados embutidos e HTML
@@ -35,9 +36,11 @@ let html = ler('index.html');
 html = html
   .replace(/\s*<link rel="manifest"[^>]*>/, '')
   .replace(/\s*<link rel="apple-touch-icon"[^>]*>/, '')
-  .replace(/<link rel="icon" href="icons\/favicon\.ico"[^>]*>/, `<link rel="icon" href="${uri('icons/icone-192.png', 'image/png')}">`)
+  .replace(/\s*<link rel="icon" href="icons\/favicon\.ico"[^>]*>/, '')
   .replace(/\s*<link rel="icon" href="icons\/icone-192\.png"[^>]*>/, '')
   .replace(/\s*<meta property="og:image"[^>]*>/, '')
+  .replace(/<img src="icons\/icone-192\.png"/, () => `<img src="${icone}"`)
+  .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com https://lspinhia.github.io; base-uri 'none'; form-action 'none'">`)
   .replace(/<link rel="stylesheet" href="css\/estilos\.css">/, () => `<style>\n${css}\n</style>`)
   .replace(/<script type="module" src="js\/app\.js"><\/script>/, () =>
     `<script>window.__DADOS_EMBUTIDOS__=${json};</script>\n  <script type="module">\n${js}\n</script>`);

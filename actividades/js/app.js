@@ -4,7 +4,7 @@ import {
 import { gerarIcs, tituloEvento } from './ics.js';
 
 // Versão da aplicação (tem de coincidir com VERSAO em sw.js; ferramentas/validar.mjs verifica)
-const VERSAO_APP = 'v21';
+const VERSAO_APP = 'v22';
 
 // Ligação clicável só se for http, https ou mailto; caso contrário mostra apenas o texto.
 const ligacaoSegura = (url, texto) => (urlSegura(url) ? `<a href="${esc(String(url).trim())}" target="_blank" rel="noopener noreferrer">${esc(texto)}</a>` : esc(texto));
@@ -175,7 +175,9 @@ function descarregar(nome, conteudo, tipo) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 const exportarIcs = (eventos, nome) => descarregar(nome, gerarIcs(eventos), 'text/calendar;charset=utf-8');
-const urlIcs = (tipo = 'todas') => new URL(`ics/${tipo}.ics`, location.href).href;
+const BASE_PUBLICA = 'https://lspinhia.github.io/Area-C/';
+// Na versão autónoma/instalada (file://) o endereço tem de ser o do sítio público.
+const urlIcs = (tipo = 'todas') => new URL(`ics/${tipo}.ics`, window.__DADOS_EMBUTIDOS__ || !/^https?:$/.test(location.protocol) ? BASE_PUBLICA : location.href).href;
 
 // --- Alertas -------------------------------------------------------------------
 function alertas() {
@@ -261,7 +263,7 @@ function renderInicio() {
         ${proximas.length ? `<ul class="lista">${proximas.map((e) => itemLista(e)).join('')}</ul>` : '<p class="vazio">Sem actividades agendadas.</p>'}
       </section>
       <section class="cartao"><h3>Alertas (${al.length})</h3>
-        ${al.length ? `<ul class="lista alertas">${al.slice(0, 14).map((a) => (a.info ? `<li class="info ${a.e ? 'clicavel' : ''}" ${a.e ? `data-ev="${esc(a.e.id)}"` : ''}>${esc(a.t)}</li>` : `<li>${esc(a.t)}</li>`)).join('')}</ul>${al.length > 14 ? `<p class="vazio">E mais ${al.length - 14}.</p>` : ''}` : '<p class="vazio">Sem alertas.</p>'}
+        ${al.length ? `<ul class="lista alertas">${al.slice(0, 14).map((a) => `<li class="${a.info ? 'info' : ''} ${a.e ? 'clicavel' : ''}" ${a.e ? `data-ev="${esc(a.e.id)}" tabindex="0" role="button"` : ''}>${esc(a.t)}</li>`).join('')}</ul>${al.length > 14 ? `<p class="vazio">E mais ${al.length - 14}.</p>` : ''}` : '<p class="vazio">Sem alertas.</p>'}
       </section>
       <section class="cartao"><h3>Por tipo de actividade em ${ano}</h3>
         <table><thead><tr><th>Tipo</th><th class="num">Previstas</th><th class="num">Realizadas</th></tr></thead><tbody>
@@ -341,7 +343,7 @@ function vistaMes(movel) {
     const fora = dia.getMonth() !== d.getMonth();
     if (i === 35 && fora) break;
     const f = fer.get(s);
-    html += `<div class="dia ${fora ? 'fora' : ''} ${f && !f.facultativo ? 'feriado' : ''} ${s === hoje ? 'hoje' : ''}" ${movel ? `data-dia="${s}"` : ''}>
+    html += `<div class="dia ${fora ? 'fora' : ''} ${f && !f.facultativo ? 'feriado' : ''} ${s === hoje ? 'hoje' : ''}" ${movel ? `data-dia="${s}" tabindex="0" role="button" aria-label="${esc(fmtLonga(s))}"` : ''}>
       <span class="num-dia">${dia.getDate()}</span>
       ${f ? `<span class="nome-feriado">${esc(f.nome.replace(/ \(.*\)/, ''))}</span>` : ''}
       ${(porDia.get(s) || []).map((e) => `<button class="evento-chip ${e.estado === 'cancelada' ? 'cancelado' : ''}" style="--c:${cor(e)}" data-ev="${esc(e.id)}" title="${esc(tituloEvento(e))}">${esc(e.inicio)} ${esc(nomeCurto(e))}${linhaResp(e)}</button>`).join('')}
@@ -603,7 +605,12 @@ function renderEstatisticas() {
 function exportarCsv() {
   const ano = vista.anoEstat;
   const cab = ['Data', 'Início', 'Fim', 'Tipo', 'Tema', 'Orador(es)', 'Grau', 'Moderador', 'Área / sector responsável', 'Patrocinador', 'Conflitos declarados', 'Enfermaria', 'Responsável', 'Local', 'Estado', 'Notas'];
-  const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  // Células que começam por = + - @ seriam executadas como fórmulas no Excel: prefixa-se uma plica.
+  const q = (v) => {
+    let t = String(v ?? '');
+    if (/^[=+\-@\t\r]/.test(t)) t = `'${t}`;
+    return `"${t.replace(/"/g, '""')}"`;
+  };
   const linhas = dados.eventos
     .filter((e) => e.data.startsWith(String(ano)))
     .map((e) => [
@@ -704,11 +711,16 @@ function gerarPdf() {
   window.addEventListener('afterprint', limpar);
   setTimeout(() => window.print(), 150);
 }
-window.__construirImpressao = construirImpressao; // diagnóstico
 
 // --- Separador: Edição -----------------------------------------------------------------
+// O token fica só na sessão do navegador; só é guardado no dispositivo se o utilizador pedir («lembrar»).
+const CHAVE_TOKEN_SESSAO = 'actividades-token-sessao';
 function configGithub() {
-  return { repo: 'lspinhia/Area-C', ramo: 'main', caminho: 'actividades/data/actividades.json', token: '', ...JSON.parse(localStorage.getItem(CHAVE_GITHUB) || '{}') };
+  let g = {};
+  try { g = JSON.parse(localStorage.getItem(CHAVE_GITHUB) || '{}'); } catch { g = {}; }
+  const lembrado = g.token || '';
+  const { token: _t, lembrar: _l, ...resto } = g;
+  return { repo: 'lspinhia/Area-C', ramo: 'main', caminho: 'actividades/data/actividades.json', ...resto, token: sessionStorage.getItem(CHAVE_TOKEN_SESSAO) || lembrado, lembrar: !!lembrado };
 }
 
 function renderEdicao() {
@@ -738,13 +750,15 @@ function renderEdicao() {
           <label>Repositório<input name="repo" value="${esc(g.repo)}"></label>
           <label>Ramo<input name="ramo" value="${esc(g.ramo)}"></label>
           <label class="largo">Ficheiro<input name="caminho" value="${esc(g.caminho)}"></label>
-          <label class="largo">Token de acesso pessoal (guardado apenas neste dispositivo)<input name="token" type="password" autocomplete="off" value="${esc(g.token)}" placeholder="github_pat_…"></label>
+          <label class="largo">Token de acesso pessoal<input name="token" type="password" autocomplete="off" value="${esc(g.token)}" placeholder="github_pat_…"></label>
+          <label class="linha largo"><input type="checkbox" name="lembrar" ${g.lembrar ? 'checked' : ''}> Lembrar o token neste dispositivo (não use em computadores partilhados)</label>
+          <div class="largo"><button type="button" class="ligacao-btn" data-esquecer-token>Esquecer o token</button></div>
           <div class="accoes largo" style="margin:0"><button type="submit" class="btn btn-primario" ${haRascunho() ? '' : 'disabled'}>Publicar alterações</button></div>
         </form>
       </section>
       <section class="cartao"><h3>Gerar sessões periódicas</h3>
         <p>Cria as sessões clínicas (terças-feiras), externas (2.ª terça-feira) e mensais (última sexta-feira) de um ano, excluindo feriados nacionais, o 13 de Junho e os períodos de pausa. Não duplica sessões já existentes.</p>
-        <div class="barra"><input type="number" min="2027" max="2100" value="${Math.max(...anos()) + (dados.eventos.some((e) => e.data.startsWith(String(Math.max(...anos())))) ? 1 : 0)}" data-ano-gerar style="width:110px" aria-label="Ano a gerar"><button class="btn" data-gerar>Gerar</button></div>
+        <div class="barra"><input type="number" min="2000" max="2100" value="${Math.max(...anos()) + (dados.eventos.some((e) => e.data.startsWith(String(Math.max(...anos())))) ? 1 : 0)}" data-ano-gerar style="width:110px" aria-label="Ano a gerar"><button class="btn" data-gerar>Gerar</button></div>
       </section>
       <section class="cartao"><h3>Períodos de pausa</h3>
         <p>Intervalos sem sessões periódicas (por exemplo, férias de Verão). Aplica-se às gerações futuras; as sessões já criadas nesse período podem ser canceladas em bloco.</p>
@@ -1078,6 +1092,13 @@ document.addEventListener('click', async (ev) => {
     for (const c of dialogo.querySelectorAll(`input[name="${d.pdfTodos}"]`)) c.checked = d.valor === '1';
     return;
   }
+  if ('esquecerToken' in d) {
+    sessionStorage.removeItem(CHAVE_TOKEN_SESSAO);
+    const { token: _t, ...resto } = JSON.parse(localStorage.getItem(CHAVE_GITHUB) || '{}');
+    localStorage.setItem(CHAVE_GITHUB, JSON.stringify(resto));
+    render();
+    return avisar('Token esquecido neste dispositivo.');
+  }
   if ('csv' in d) return exportarCsv();
   if ('imprimir' in d) return window.print();
   if ('exportarJson' in d) return descarregar('actividades.json', JSON.stringify(dados, null, 2) + '\n', 'application/json');
@@ -1144,6 +1165,14 @@ document.addEventListener('change', (ev) => {
   }
 });
 
+// Teclado: Enter ou espaço activam os elementos com role="button" (alertas, dias do mês)
+document.addEventListener('keydown', (ev) => {
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('[role="button"][data-ev], [role="button"][data-dia]')) {
+    ev.preventDefault();
+    ev.target.click();
+  }
+});
+
 document.addEventListener('input', (ev) => {
   if (ev.target.dataset.campoVista === 'pesquisa') {
     vista.pesquisa = ev.target.value;
@@ -1174,13 +1203,17 @@ document.addEventListener('submit', async (ev) => {
   }
   if ('formGithub' in f.dataset) {
     const g = { repo: f.repo.value.trim(), ramo: f.ramo.value.trim(), caminho: f.caminho.value.trim(), token: f.token.value.trim() };
-    localStorage.setItem(CHAVE_GITHUB, JSON.stringify(g));
+    const lembrar = f.lembrar.checked;
+    if (!haRascunho()) return avisar('Não há alterações por publicar.');
+    localStorage.setItem(CHAVE_GITHUB, JSON.stringify({ repo: g.repo, ramo: g.ramo, caminho: g.caminho })); // sem token
     if (!g.token) return avisar('Indique o token de acesso.');
     const b = f.querySelector('button');
     b.disabled = true;
     b.textContent = 'A publicar…';
     try {
       await publicarGithub(g);
+      sessionStorage.setItem(CHAVE_TOKEN_SESSAO, g.token);
+      if (lembrar) localStorage.setItem(CHAVE_GITHUB, JSON.stringify({ repo: g.repo, ramo: g.ramo, caminho: g.caminho, token: g.token }));
       actualizarFaixa();
       render();
       avisar('Publicado. A página pública actualiza-se dentro de 1 a 2 minutos.');

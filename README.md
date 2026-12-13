@@ -34,7 +34,7 @@ Todos os dados estão em [`actividades/data/actividades.json`](actividades/data/
 3. No separador *Edição*: **Publicar alterações** (grava o JSON no repositório; requer um token do GitHub) ou **Exportar JSON** e carregue o ficheiro no repositório (*Add file → Upload files*, em `actividades/data/`).
 4. A página pública actualiza-se 1 a 2 minutos após a publicação.
 
-*Token:* GitHub → Settings → Developer settings → Fine-grained tokens → repositório `Area-C`, permissão *Contents: Read and write*. O token fica apenas no navegador do dispositivo; não o partilhe.
+*Token:* GitHub → Settings → Developer settings → Fine-grained tokens → repositório `Area-C`, permissão *Contents: Read and write*. O token fica só na sessão do navegador (apaga-se ao fechar), a menos que marque «Lembrar»; não o partilhe.
 
 **Opção B — editar o JSON no GitHub** e validar com `node ferramentas/validar.mjs`.
 

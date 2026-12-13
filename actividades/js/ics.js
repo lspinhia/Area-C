@@ -45,10 +45,9 @@ const FUSO = [
 
 export function tituloEvento(e) {
   const t = TIPOS[e.tipo]?.curto || e.tipo;
-  const extra = '';
   const r = responsavel(e);
   const area = r?.valor ? ` · ${r.valor}` : '';
-  return `${t}${area}${extra}${e.titulo ? ': ' + e.titulo : ''}`;
+  return `${t}${area}${e.titulo ? ': ' + e.titulo : ''}`;
 }
 
 export function gerarIcs(eventos, nomeCalendario = 'Actividades formativas e científicas — Medicina Interna, Área C') {

@@ -129,7 +129,10 @@ label { font-size: .88rem; color: var(--suave); }
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--linha);
   background: var(--cartao); cursor: pointer; font-size: .85rem; user-select: none;
 }
-.chip input { display: none; }
+.chip { position: relative; }
+.chip input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }
+.chip:has(input:focus-visible) { outline: 2px solid var(--primaria); outline-offset: 2px; }
+[role="button"]:focus-visible { outline: 2px solid var(--primaria); outline-offset: 2px; }
 .chip:has(input:not(:checked)) { opacity: .45; text-decoration: line-through; }
 .etiqueta { display: inline-block; font-size: .75rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--linha); color: var(--suave); white-space: nowrap; }
 .etiqueta.realizada { color: var(--ok); border-color: currentColor; }

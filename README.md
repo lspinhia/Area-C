@@ -22,6 +22,7 @@ Depois de aberta uma vez, a aplicação funciona sem rede.
 ### Versões para distribuir
 
 - **HTML autónomo** (um só ficheiro, offline): `node ferramentas/gerar-autonomo.mjs dist`. O sítio publica também `Actividades-Formativas-e-Cientificas.html` e `Actividades-portatil.zip` (HTML + instruções), com ligações no rodapé.
+- **Instalador `.bat` para Windows** (`Instalador-Windows.zip`, publicado no sítio e nas *releases*): extrair o ZIP e executar `Instalar.bat`; instala em `C:\Apps\Actividades Área C` e cria atalhos com o ícone no Ambiente de trabalho e no menu Iniciar, sem direitos de administrador. Código em `ferramentas/instalador-windows/`; gerado por `node ferramentas/gerar-instalador-windows.mjs <pasta>`.
 - **Instaladores nativos** (Windows `.exe`, macOS `.dmg`, Linux `.AppImage`/`.deb`; cerca de 3 MB cada, em vez de ~120 MB), em [`aplicacao/`](aplicacao/) (Tauri): GitHub → *Actions → Gerar instaladores → Run workflow*, indicando a versão. Cria uma *release* com os instaladores e o ZIP. Não estão assinados digitalmente (ver `ferramentas/NOTAS-instalacao.md`). Localmente (com Rust e Node): `cd aplicacao && npm install && npm run instaladores`.
 
 ### Como editar os dados

@@ -95,6 +95,10 @@ jobs:
           node ferramentas/gerar-autonomo.mjs /tmp/portatil
           cp ferramentas/LEIA-ME-portatil.txt /tmp/portatil/LEIA-ME.txt
           (cd /tmp/portatil && zip -q -r "$GITHUB_WORKSPACE/ficheiros/Actividades-portatil.zip" .)
+      - name: Instalador para Windows (.bat)
+        run: |
+          node ferramentas/gerar-instalador-windows.mjs /tmp/instalador-windows
+          (cd /tmp/instalador-windows && zip -q -r "$GITHUB_WORKSPACE/ficheiros/Instalador-Windows.zip" .)
       - name: Criar release
         env:
           GH_TOKEN: ${{ github.token }}

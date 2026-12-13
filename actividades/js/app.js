@@ -1,10 +1,10 @@
 import {
-  TIPOS, ENFERMARIAS, AREAS, SETORES, responsavel, ESTADOS, GRAUS, iso, deIso, somarDias, pad, mapaFeriados, gerarAno, moverExterna, registarRemovida, ordenar, urlSegura, validarDados, fundirDados,
+  TIPOS, ENFERMARIAS, AREAS, SETORES, responsavel, ESTADOS, GRAUS, iso, deIso, somarDias, pad, mapaFeriados, gerarAno, moverExterna, conflitoMesmoDia, duplicadas, registarRemovida, ordenar, urlSegura, validarDados, fundirDados,
 } from './regras.js';
 import { gerarIcs, tituloEvento } from './ics.js';
 
 // Versão da aplicação (tem de coincidir com VERSAO em sw.js; ferramentas/validar.mjs verifica)
-const VERSAO_APP = 'v26';
+const VERSAO_APP = 'v27';
 
 // Ligação clicável só se for http, https ou mailto; caso contrário mostra apenas o texto.
 const ligacaoSegura = (url, texto) => (urlSegura(url) ? `<a href="${esc(String(url).trim())}" target="_blank" rel="noopener noreferrer">${esc(texto)}</a>` : esc(texto));
@@ -826,6 +826,10 @@ async function publicarGithub(g) {
       }
     }
   }
+  const repetidas = duplicadas(dados.eventos);
+  if (repetidas.length) {
+    throw new Error(`Há sessões repetidas no mesmo dia (${repetidas.slice(0, 3).map((d) => d.chave.replaceAll('|', ' ').trim()).join('; ')}). Corrija ou cancele uma delas antes de publicar.`);
+  }
   dados.actualizado = new Date().toISOString();
   const texto = JSON.stringify(dados, null, 2) + '\n';
   const bytes = new TextEncoder().encode(texto);
@@ -1000,13 +1004,18 @@ function gravarFormulario(f) {
   if (e.anexos.some((a) => !urlSegura(a.url))) return avisar('Os endereços dos anexos têm de começar por https://, http:// ou mailto:.');
   let lista = dados.eventos;
   let idFinal = id;
+  const orig = id ? lista.find((x) => x.id === id) : null;
+  // Mover a externa com troca: a clínica que estava nesse dia muda de lugar (verifica-se depois da troca).
+  if (orig && orig.tipo === 'externa' && e.tipo === 'externa' && orig.data !== e.data && trocar) {
+    try { lista = moverExterna(lista, id, e.data, dados.configuracao); } catch (err) { return avisar(err.message); }
+  }
+  const repetida = conflitoMesmoDia(lista, e, id);
+  if (repetida) {
+    return avisar(`Já existe uma actividade do tipo «${TIPOS[repetida.tipo].nome}» em ${deIso(e.data).toLocaleDateString('pt-PT')}${repetida.titulo ? ` (${repetida.titulo})` : ''}. Altere a data ou cancele a outra primeiro.`);
+  }
   if (id) {
-    const orig = lista.find((x) => x.id === id);
-    if (orig.tipo === 'externa' && e.tipo === 'externa' && orig.data !== e.data && trocar) {
-      lista = moverExterna(lista, id, e.data, dados.configuracao);
-      idFinal = `externa-${e.data}`;
-    }
-    else if (orig.data !== e.data) registarRemovida(dados.configuracao, orig);
+    const trocou = orig.tipo === 'externa' && e.tipo === 'externa' && orig.data !== e.data && trocar;
+    if (!trocou && orig.data !== e.data) registarRemovida(dados.configuracao, orig);
     lista = lista.map((x) => (x.id === idFinal ? { id: idFinal, ...e } : x));
   } else {
     idFinal = `${e.tipo}-${e.data}-${Date.now().toString(36)}`;

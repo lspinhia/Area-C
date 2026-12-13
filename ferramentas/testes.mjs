@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { feriados, gerarAno, moverExterna, registarRemovida, pascoa, iso, urlSegura, validarDados, fundirDados } from '../actividades/js/regras.js';
+import { feriados, gerarAno, moverExterna, conflitoMesmoDia, duplicadas, idLivre, registarRemovida, pascoa, iso, urlSegura, validarDados, fundirDados } from '../actividades/js/regras.js';
 
 const dados = JSON.parse(readFileSync(new URL('../actividades/data/actividades.json', import.meta.url), 'utf8'));
 
@@ -95,4 +95,49 @@ test('fundirDados junta alterações em actividades diferentes e assinala confli
   deles.eventos.push(novoDeles);
   const r3 = fundirDados(base, meu, deles);
   assert.ok(r3.dados.eventos.some((e) => e.id === 'visita-x') && r3.dados.eventos.some((e) => e.id === 'visita-y'));
+});
+
+test('moverExterna mantém os ids (calendários e junções continuam a reconhecer a sessão)', () => {
+  const ext = dados.eventos.find((e) => e.tipo === 'externa');
+  const alvo = dados.eventos.find((e) => e.tipo === 'clinica' && e.data > ext.data);
+  const antes = dados.eventos.map((e) => e.id).sort();
+  const res = moverExterna(dados.eventos, ext.id, alvo.data, dados.configuracao);
+  assert.deepEqual(res.map((e) => e.id).sort(), antes, 'os ids são os mesmos');
+  assert.equal(res.find((e) => e.id === ext.id).data, alvo.data);
+  assert.deepEqual(validarDados({ ...dados, eventos: res }), []);
+  assert.deepEqual(duplicadas(res), []);
+  // Mover e voltar atrás repõe as datas originais
+  const volta = moverExterna(res, ext.id, ext.data, dados.configuracao);
+  const porId = (l) => Object.fromEntries(l.map((e) => [e.id, e.data]));
+  assert.deepEqual(porId(volta), porId(dados.eventos));
+  // Regerar o ano não repõe sessões depois de uma troca
+  assert.equal(gerarAno(2027, dados.configuracao, res).novas.length, 0);
+});
+
+test('moverExterna não cria ids repetidos nem aceita duas externas no mesmo dia', () => {
+  const exts = dados.eventos.filter((e) => e.tipo === 'externa');
+  assert.throws(() => moverExterna(dados.eventos, exts[0].id, exts[1].data, dados.configuracao), /externa nesse dia/);
+  assert.equal(idLivre([{ id: 'a' }, { id: 'a-2' }], 'a'), 'a-3');
+  assert.equal(idLivre([{ id: 'a' }], 'b'), 'b');
+});
+
+test('sessões do mesmo tipo no mesmo dia: detecção e excepções', () => {
+  assert.deepEqual(duplicadas(dados.eventos), [], 'os dados reais não têm repetidas');
+  const clin = dados.eventos.find((e) => e.tipo === 'clinica');
+  const nova = { ...clin, id: 'x1' };
+  assert.equal(conflitoMesmoDia(dados.eventos, nova)?.id, clin.id);
+  assert.equal(conflitoMesmoDia(dados.eventos, clin, clin.id), undefined, 'ignora-se a si própria');
+  assert.equal(conflitoMesmoDia(dados.eventos, { ...nova, estado: 'cancelada' }), undefined, 'cancelada não conta');
+  const canc = dados.eventos.map((e) => (e.id === clin.id ? { ...e, estado: 'cancelada' } : e));
+  assert.equal(conflitoMesmoDia(canc, nova), undefined, 'a outra cancelada não conta');
+  assert.equal(duplicadas([...dados.eventos, nova]).length, 1);
+  // Visitas: por enfermaria
+  const v = { id: 'v1', tipo: 'visita', data: '2027-02-02', estado: 'planeada', enfermaria: '1-D' };
+  assert.equal(conflitoMesmoDia([v], { ...v, id: 'v2', enfermaria: '2-A' }), undefined);
+  assert.equal(conflitoMesmoDia([v], { ...v, id: 'v3' })?.id, 'v1');
+  // A externa e a clínica nunca coincidem (quando ocorre uma, não ocorre a outra)
+  assert.equal(conflitoMesmoDia(dados.eventos, { ...clin, id: 'x3', tipo: 'externa' })?.id, clin.id);
+  assert.equal(conflitoMesmoDia(dados.eventos, { ...clin, id: 'x4', tipo: 'externa', estado: 'cancelada' }), undefined);
+  // Tipos diferentes no mesmo dia são permitidos
+  assert.equal(conflitoMesmoDia(dados.eventos, { ...clin, id: 'x2', tipo: 'caml' }), undefined);
 });

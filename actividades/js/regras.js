@@ -281,6 +281,38 @@ export function registarRemovida(config, e) {
   if (!config.datasRemovidas.includes(chave)) config.datasRemovidas.push(chave);
 }
 
+// Devolve um id que ainda não exista na lista (acrescenta -2, -3… se for preciso).
+export function idLivre(eventos, base) {
+  const usados = new Set(eventos.map((e) => e.id));
+  if (!usados.has(base)) return base;
+  let n = 2;
+  while (usados.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}
+
+// Duas sessões do mesmo tipo no mesmo dia (visitas: na mesma enfermaria) não podem coexistir,
+// excepto se uma estiver cancelada. A Sessão Externa ocupa o lugar da Sessão Clínica (terça às 12:00):
+// quando ocorre uma, não ocorre a outra, por isso também não podem estar activas no mesmo dia.
+const chaveDia = (e) => `${e.tipo === 'externa' ? 'clinica' : e.tipo}|${e.data}|${e.tipo === 'visita' ? e.enfermaria || '' : ''}`;
+
+// Procura outra sessão activa que ocupe o mesmo dia que `e` (ignora a de id `idIgnorar` e as canceladas).
+export function conflitoMesmoDia(eventos, e, idIgnorar) {
+  if (!e || e.estado === 'cancelada') return undefined;
+  const chave = chaveDia(e);
+  return eventos.find((x) => x.id !== idIgnorar && x.estado !== 'cancelada' && chaveDia(x) === chave);
+}
+
+// Lista as sessões repetidas no mesmo dia: [{ chave, ids }].
+export function duplicadas(eventos) {
+  const grupos = new Map();
+  for (const e of eventos) {
+    if (e.estado === 'cancelada') continue;
+    const k = chaveDia(e);
+    grupos.set(k, [...(grupos.get(k) || []), e.id]);
+  }
+  return [...grupos].filter(([, ids]) => ids.length > 1).map(([chave, ids]) => ({ chave, ids }));
+}
+
 export const ordenar = (a, b) =>
   a.data.localeCompare(b.data) || a.inicio.localeCompare(b.inicio) || a.tipo.localeCompare(b.tipo);
 
@@ -295,8 +327,11 @@ export function moverExterna(eventos, idExterna, novaData, config = {}) {
   if (!ext) throw new Error('Sessão externa não encontrada.');
   const antiga = ext.data;
   if (antiga === novaData) return lista;
+  const outra = lista.find((e) => e.id !== ext.id && e.tipo === 'externa' && e.data === novaData && e.estado !== 'cancelada');
+  if (outra) throw new Error('Já existe uma sessão externa nesse dia.');
+  // Os ids não mudam ao mover uma sessão: os calendários (.ics), as ligações e a junção de alterações
+  // continuam a reconhecer a mesma actividade. O id é só um identificador, não a data.
   ext.data = novaData;
-  ext.id = `externa-${novaData}`;
   // A sessão clínica que estava na nova data troca de lugar com a externa: passa para a data antiga
   // (mantendo sector, tema, oradores e notas). Nunca se apaga uma sessão.
   const fer = mapaFeriados([Number(antiga.slice(0, 4))], config.feriadosAdicionais);
@@ -307,7 +342,6 @@ export function moverExterna(eventos, idExterna, novaData, config = {}) {
   const naAntiga = resultado.find((e) => e.tipo === 'clinica' && e.data === antiga);
   if (deslocada && antigaServe && !naAntiga) {
     deslocada.data = antiga;
-    deslocada.id = `clinica-${antiga}`;
   } else {
     if (deslocada) {
       deslocada.estado = 'cancelada';
@@ -315,7 +349,11 @@ export function moverExterna(eventos, idExterna, novaData, config = {}) {
     }
     if (antigaServe) {
       if (naAntiga) naAntiga.estado = 'planeada';
-      else resultado.push(novaSessao('clinica', antiga, config));
+      else {
+        const nova = novaSessao('clinica', antiga, config);
+        nova.id = idLivre(resultado, nova.id);
+        resultado.push(nova);
+      }
     }
   }
   return resultado.sort(ordenar);

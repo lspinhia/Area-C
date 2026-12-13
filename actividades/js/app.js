@@ -4,7 +4,7 @@ import {
 import { gerarIcs, tituloEvento } from './ics.js';
 
 // Versão da aplicação (tem de coincidir com VERSAO em sw.js; ferramentas/validar.mjs verifica)
-const VERSAO_APP = 'v22';
+const VERSAO_APP = 'v23';
 
 // Ligação clicável só se for http, https ou mailto; caso contrário mostra apenas o texto.
 const ligacaoSegura = (url, texto) => (urlSegura(url) ? `<a href="${esc(String(url).trim())}" target="_blank" rel="noopener noreferrer">${esc(texto)}</a>` : esc(texto));
@@ -166,7 +166,19 @@ function itemLista(e, mostrarData = true) {
   </button></li>`;
 }
 
-function descarregar(nome, conteudo, tipo) {
+// Na aplicação Tauri (janela nativa) usa-se o diálogo «Guardar como» do sistema; no navegador, um descarregamento normal.
+async function descarregar(nome, conteudo, tipo) {
+  const T = window.__TAURI__;
+  if (T?.dialog?.save && T?.fs?.writeTextFile) {
+    try {
+      const caminho = await T.dialog.save({ defaultPath: nome });
+      if (!caminho) return;
+      await T.fs.writeTextFile(caminho, conteudo);
+      return avisar('Ficheiro guardado.');
+    } catch (err) {
+      return avisar(`Não foi possível guardar o ficheiro: ${err?.message || err}`);
+    }
+  }
   const url = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
   const a = Object.assign(document.createElement('a'), { href: url, download: nome });
   document.body.append(a);
@@ -1162,6 +1174,16 @@ document.addEventListener('change', (ev) => {
         avisar('Ficheiro inválido: ' + err.message);
       }
     });
+  }
+});
+
+// Aplicação Tauri: as ligações externas abrem no navegador do sistema
+document.addEventListener('click', (ev) => {
+  const a = ev.target.closest?.('a[href]');
+  const abrir = window.__TAURI__?.opener?.openUrl;
+  if (a && abrir && /^(https?:|mailto:)/.test(a.href)) {
+    ev.preventDefault();
+    abrir(a.href).catch(() => {});
   }
 });
 

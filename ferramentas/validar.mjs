@@ -19,6 +19,14 @@ for (const e of dados.eventos) {
   if (e.setorResponsavel && !SETORES.includes(e.setorResponsavel)) erros.push(`${ref}: sector responsável inválido "${e.setorResponsavel}"`);
   if (e.tipo === 'visita' && !ENFERMARIAS.includes(e.enfermaria)) erros.push(`${ref}: enfermaria em falta ou inválida`);
 }
+// Datas removidas de propósito (não voltam a ser geradas)
+for (const c of dados.configuracao?.datasRemovidas || []) {
+  if (!/^(clinica|externa|mensal)\|\d{4}-\d{2}-\d{2}$/.test(c)) erros.push(`datasRemovidas: entrada inválida "${c}"`);
+}
+// A versão da aplicação (app.js) e a da cache do service worker têm de coincidir
+const versaoApp = readFileSync(new URL('../actividades/js/app.js', import.meta.url), 'utf8').match(/const VERSAO_APP = '([^']+)'/)?.[1];
+const versaoSw = readFileSync(new URL('../actividades/sw.js', import.meta.url), 'utf8').match(/const VERSAO = '([^']+)'/)?.[1];
+if (!versaoApp || versaoApp !== versaoSw) erros.push(`Versões diferentes: app.js=${versaoApp}, sw.js=${versaoSw}`);
 if (erros.length) {
   console.error(erros.join('\n'));
   process.exit(1);

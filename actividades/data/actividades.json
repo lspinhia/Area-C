@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "actualizado": "2026-12-09T11:56:57.898Z",
+  "actualizado": "2026-12-13T17:41:46.200Z",
   "configuracao": {
     "horarios": {
       "clinica": {
@@ -32,7 +32,28 @@
       "visita": ""
     },
     "feriadosAdicionais": [],
-    "pausas": []
+    "pausas": [],
+    "datasRemovidas": [
+      "clinica|2027-01-05",
+      "clinica|2027-02-09",
+      "clinica|2027-07-06",
+      "clinica|2027-07-20",
+      "clinica|2027-07-27",
+      "clinica|2027-08-03",
+      "clinica|2027-08-17",
+      "clinica|2027-08-24",
+      "clinica|2027-08-31",
+      "clinica|2027-09-07",
+      "clinica|2027-09-14",
+      "clinica|2027-12-21",
+      "clinica|2027-12-28",
+      "externa|2027-07-13",
+      "externa|2027-08-10",
+      "mensal|2027-05-28",
+      "mensal|2027-06-25",
+      "mensal|2027-07-30",
+      "mensal|2027-08-27"
+    ]
   },
   "eventos": [
     {
@@ -427,21 +448,6 @@
       "setorOutro": ""
     },
     {
-      "id": "mensal-2027-05-28",
-      "tipo": "mensal",
-      "data": "2027-05-28",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
-    },
-    {
       "id": "clinica-2027-06-01",
       "tipo": "clinica",
       "data": "2027-06-01",
@@ -508,21 +514,6 @@
       "anexos": [],
       "setorResponsavel": "2-A",
       "setorOutro": ""
-    },
-    {
-      "id": "mensal-2027-06-25",
-      "tipo": "mensal",
-      "data": "2027-06-25",
-      "inicio": "12:00",
-      "fim": "13:00",
-      "titulo": "",
-      "oradores": [],
-      "moderador": "",
-      "local": "",
-      "ligacao": "",
-      "estado": "planeada",
-      "notas": "",
-      "anexos": []
     },
     {
       "id": "clinica-2027-06-29",

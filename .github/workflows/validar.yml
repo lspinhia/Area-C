@@ -13,4 +13,5 @@ jobs:
         with:
           node-version: 22
       - run: node ferramentas/validar.mjs
+      - run: node --test ferramentas/testes.mjs
       - run: node ferramentas/gerar-ics.mjs "$RUNNER_TEMP/saida"

@@ -4,7 +4,7 @@ import {
 import { gerarIcs, tituloEvento } from './ics.js';
 
 // Versão da aplicação (tem de coincidir com VERSAO em sw.js; ferramentas/validar.mjs verifica)
-const VERSAO_APP = 'v25';
+const VERSAO_APP = 'v26';
 
 // Ligação clicável só se for http, https ou mailto; caso contrário mostra apenas o texto.
 const ligacaoSegura = (url, texto) => (urlSegura(url) ? `<a href="${esc(String(url).trim())}" target="_blank" rel="noopener noreferrer">${esc(texto)}</a>` : esc(texto));

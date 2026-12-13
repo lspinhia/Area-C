@@ -6,8 +6,8 @@
   <title>Actividades Formativas e Científicas — Medicina Interna, Área C</title>
   <meta name="description" content="Registo e acompanhamento das actividades formativas e científicas da Área C do Serviço de Medicina Interna da ULS Santa Maria.">
   <meta name="theme-color" content="#123a6b">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-KNlUC9qxP/82aQrLY5mMvKSlUmVD66a9SclThe1InJM='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com https://lspinhia.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
-  <script>try{var t=localStorage.getItem("actividades-tema");if(t==="claro"||t==="escuro")document.documentElement.dataset.tema=t;var f=localStorage.getItem("actividades-fonte");if(f==="arial"||f==="arial-narrow")document.documentElement.dataset.fonte=f}catch(e){}</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-PlO3j43Rh9o//yU53ma0WsFWjm6sGAct439N096fyO0='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com https://lspinhia.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <script>(function(){var d=document.documentElement,m;try{var L=localStorage,t=L.getItem("actividades-tema");if(t==="claro"||t==="escuro"){d.dataset.tema=t;m=t}var f=L.getItem("actividades-fonte");if(/^[a-z-]{1,20}$/.test(f))d.dataset.fonte=f;var e=L.getItem("actividades-esquema");if(/^[a-z-]{1,20}$/.test(e))d.dataset.esquema=e}catch(x){}d.dataset.modo=m||(matchMedia("(prefers-color-scheme: dark)").matches?"escuro":"claro")})()</script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/favicon.ico" sizes="any">
   <link rel="icon" href="icons/icone-192.png" type="image/png" sizes="192x192">
@@ -29,8 +29,6 @@
       </div>
     </div>
     <div class="topo-accoes">
-      <label class="sel-fonte"><span class="so-leitor">Tipo de letra</span><select id="sel-fonte" aria-label="Tipo de letra"></select></label>
-      <button id="btn-tema" class="btn btn-claro btn-tema" aria-label="Alterar tema claro ou escuro"></button>
       <button id="btn-instalar" class="btn btn-claro" hidden>Instalar</button>
     </div>
   </header>
@@ -45,6 +43,7 @@
     <a href="#visita" data-sep="visita"><i class="ponto" style="--c:#b3261e"></i>Visitas Clínicas</a>
     <a href="#estatisticas" data-sep="estatisticas">Estatísticas</a>
     <a href="#edicao" data-sep="edicao" class="so-edicao">Edição</a>
+    <a href="#definicoes" data-sep="definicoes" class="sep-def" aria-label="Definições" title="Definições">&#9881;&#xFE0E;</a>
   </nav>
 
   <div id="faixa-rascunho" class="faixa" hidden></div>
@@ -54,14 +53,8 @@
   </main>
 
   <footer class="rodape">
-    <span id="rodape-actualizado"></span>
+    <span id="rodape-copyright"></span>
     <span id="rodape-versao"></span>
-    <span>Sem dados clínicos de doentes. </span>
-    <a id="lig-autonomo" class="ligacao-btn" href="Actividades-Formativas-e-Cientificas.html" download>Descarregar HTML autónomo</a>
-    <a id="lig-zip" class="ligacao-btn" href="Actividades-portatil.zip" download>ZIP portátil</a>
-    <a id="lig-windows" class="ligacao-btn" href="Instalador-Windows.zip" download>Instalador para Windows</a>
-    <a id="lig-instaladores" class="ligacao-btn" href="https://github.com/lspinhia/Area-C/releases/latest" target="_blank" rel="noopener">Instaladores</a>
-    <button id="btn-modo-edicao" class="ligacao-btn">Modo de edição</button>
   </footer>
 
   <dialog id="dialogo" aria-labelledby="dialogo-titulo">

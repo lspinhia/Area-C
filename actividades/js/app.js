@@ -3,8 +3,10 @@ import {
 } from './regras.js';
 import { gerarIcs, tituloEvento } from './ics.js';
 
-// Versão da aplicação (tem de coincidir com VERSAO em sw.js; ferramentas/validar.mjs verifica)
-const VERSAO_APP = 'v27';
+// Versão da aplicação, no formato 1.<funcionalidade>.<correcção> (tem de coincidir com VERSAO em sw.js; ferramentas/validar.mjs verifica).
+// DATA_VERSAO é a data desta versão: o ano do rodapé é o dela.
+const VERSAO_APP = '1.28.0';
+const DATA_VERSAO = '2026-12-13';
 
 // Ligação clicável só se for http, https ou mailto; caso contrário mostra apenas o texto.
 const ligacaoSegura = (url, texto) => (urlSegura(url) ? `<a href="${esc(String(url).trim())}" target="_blank" rel="noopener noreferrer">${esc(texto)}</a>` : esc(texto));
@@ -15,7 +17,7 @@ const CHAVE_EDICAO = 'actividades-modo-edicao';
 const CHAVE_BASE = 'actividades-rascunho-base'; // versão publicada em que o rascunho começou
 const CHAVE_GITHUB = 'actividades-github';
 const TIPOS_SESSAO = ['clinica', 'externa', 'mensal', 'caml', 'visita'];
-const SEPARADORES = ['inicio', 'calendario', ...TIPOS_SESSAO, 'estatisticas', 'edicao'];
+const SEPARADORES = ['inicio', 'calendario', ...TIPOS_SESSAO, 'estatisticas', 'edicao', 'definicoes'];
 
 let dados = null; // dados em uso (publicados ou rascunho local)
 let publicados = null; // cópia publicada no servidor
@@ -31,6 +33,7 @@ const vista = {
   pesquisa: '',
   enfermaria: '',
   anoEstat: null,
+  sub: '', // sub-separador das definições ('' = geral, 'acerca')
 };
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -136,10 +139,6 @@ function actualizarFaixa() {
   const f = $('#faixa-rascunho');
   f.hidden = !(edicao && haRascunho());
   f.innerHTML = 'Modo de edição: há alterações guardadas neste dispositivo que ainda não foram publicadas. <a href="#edicao">Publicar ou exportar</a>';
-  const d = (publicados || dados).actualizado;
-  $('#rodape-actualizado').textContent = d
-    ? `Dados publicados em ${new Intl.DateTimeFormat('pt-PT', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(d))}.`
-    : '';
 }
 
 // --- Utilitários de apresentação -------------------------------------------------
@@ -737,7 +736,7 @@ function configGithub() {
 
 function renderEdicao() {
   if (!edicao) {
-    main.innerHTML = '<div class="cartao"><p>Active o modo de edição no rodapé da página.</p></div>';
+    main.innerHTML = '<div class="cartao"><p>Active o modo de edição nas Definições (roda dentada, no fim dos separadores).</p></div>';
     return;
   }
   const g = configGithub();
@@ -1035,11 +1034,13 @@ function render() {
   else if (TIPOS[s]) renderTipo(s);
   else if (s === 'estatisticas') renderEstatisticas();
   else if (s === 'edicao') renderEdicao();
+  else if (s === 'definicoes') renderDefinicoes();
 }
 
 function irPara() {
-  const h = location.hash.slice(1);
+  const [h, sub = ''] = location.hash.slice(1).split('/');
   vista.sep = SEPARADORES.includes(h) ? h : 'inicio';
+  vista.sub = vista.sep === 'definicoes' && sub === 'acerca' ? 'acerca' : '';
   if (vista.sep === 'edicao' && !edicao) vista.sep = 'inicio';
   vista.estado = vista.pesquisa = vista.enfermaria = '';
   vista.resp.clear();
@@ -1256,79 +1257,219 @@ document.addEventListener('submit', async (ev) => {
   }
 });
 
-$('#btn-modo-edicao').addEventListener('click', async () => {
+// --- Aparência: tema (claro/escuro/automático), esquema de cores e esquema de fontes ---------------
+// Cada escolha guarda-se neste dispositivo. O esquema de cores aplica-se a qualquer dos modos (claro ou escuro).
+const CHAVE_TEMA = 'actividades-tema';
+const CHAVE_ESQUEMA = 'actividades-esquema';
+const CHAVE_FONTE = 'actividades-fonte';
+const TEMAS = {
+  auto: { nome: 'Automático', desc: 'Segue o sistema' },
+  claro: { nome: 'Claro', desc: 'Fundo claro' },
+  escuro: { nome: 'Escuro', desc: 'Fundo escuro' },
+};
+// amostra: cor do cabeçalho, fundo claro, fundo escuro e cor de destaque no modo escuro (as cores reais estão em estilos.css)
+const ESQUEMAS = {
+  azul: { nome: 'Azul', amostra: ['#123a6b', '#f4f6f9', '#10151c', '#8fb6ec'] },
+  petroleo: { nome: 'Petróleo', amostra: ['#0b5560', '#f1f6f6', '#0e1718', '#6fd0d8'] },
+  verde: { nome: 'Verde', amostra: ['#1c5c34', '#f3f7f3', '#0e1710', '#86d39e'] },
+  violeta: { nome: 'Violeta', amostra: ['#4a2480', '#f6f4fa', '#14101b', '#c2a4f0'] },
+  vinho: { nome: 'Vinho', amostra: ['#7a1a2d', '#faf4f4', '#181011', '#f0a0ad'] },
+  cinzento: { nome: 'Cinzento', amostra: ['#3a3f45', '#f3f3f3', '#141414', '#c8cdd2'] },
+};
+// Só se usam tipos de letra que o dispositivo já tem (nada é descarregado).
+const FONTES = {
+  '': { nome: 'Predefinida', desc: 'Letra do sistema', f: 'predefinida', teste: null },
+  arial: { nome: 'Arial', desc: 'Clássica e neutra', f: 'arial', teste: 'Arial' },
+  'arial-narrow': { nome: 'Arial Narrow', desc: 'Compacta', f: 'arial-narrow', teste: 'Arial Narrow' },
+  verdana: { nome: 'Verdana', desc: 'Larga e muito legível', f: 'verdana', teste: 'Verdana' },
+  humanista: { nome: 'Humanista', desc: 'Segoe UI ou Calibri', f: 'humanista', teste: ['Segoe UI', 'Calibri', 'Trebuchet MS'] },
+  georgia: { nome: 'Serifada', desc: 'Georgia', f: 'georgia', teste: 'Georgia' },
+  editorial: { nome: 'Editorial', desc: 'Títulos em Georgia, texto em Arial', f: 'georgia', teste: 'Georgia' },
+};
+function lerOpcao(chave, validos, omissao) {
+  let v = null;
+  try { v = localStorage.getItem(chave); } catch { /* sem armazenamento */ }
+  return v !== null && Object.hasOwn(validos, v) ? v : omissao;
+}
+function guardarOpcao(chave, valor) {
+  try { localStorage.setItem(chave, valor); } catch { /* sem armazenamento: vale só nesta sessão */ }
+}
+let tema = lerOpcao(CHAVE_TEMA, TEMAS, 'auto');
+let esquema = lerOpcao(CHAVE_ESQUEMA, ESQUEMAS, 'azul');
+let fonte = lerOpcao(CHAVE_FONTE, FONTES, '');
+const modoEfectivo = () => (tema === 'escuro' || (tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'escuro' : 'claro');
+function aplicarAparencia() {
+  const r = document.documentElement;
+  if (tema === 'auto') delete r.dataset.tema;
+  else r.dataset.tema = tema;
+  r.dataset.modo = modoEfectivo();
+  if (esquema === 'azul') delete r.dataset.esquema;
+  else r.dataset.esquema = esquema;
+  if (fonte) r.dataset.fonte = fonte;
+  else delete r.dataset.fonte;
+  $('meta[name="theme-color"]').content = getComputedStyle(r).getPropertyValue('--topo').trim() || '#123a6b';
+}
+aplicarAparencia();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => tema === 'auto' && aplicarAparencia());
+
+function fonteInstalada(teste) {
+  if (!teste) return true;
+  const ctx = document.createElement('canvas').getContext('2d');
+  const txt = 'mmmmmmmmmmlliWWW@@@ÁÇÃ';
+  return [].concat(teste).some((nome) => ['monospace', 'serif', 'sans-serif'].some((base) => {
+    ctx.font = `72px ${base}`;
+    const w0 = ctx.measureText(txt).width;
+    ctx.font = `72px "${nome}", ${base}`;
+    return ctx.measureText(txt).width !== w0;
+  }));
+}
+
+document.addEventListener('change', (ev) => {
+  const t = ev.target;
+  if (!(t instanceof HTMLInputElement) || t.type !== 'radio') return;
+  if (t.name === 'def-tema' && Object.hasOwn(TEMAS, t.value)) {
+    tema = t.value;
+    guardarOpcao(CHAVE_TEMA, tema);
+    aplicarAparencia();
+    avisar(tema === 'auto' ? 'Tema automático (segue o sistema).' : `Tema ${TEMAS[tema].nome.toLowerCase()}.`);
+  } else if (t.name === 'def-esquema' && Object.hasOwn(ESQUEMAS, t.value)) {
+    esquema = t.value;
+    guardarOpcao(CHAVE_ESQUEMA, esquema);
+    aplicarAparencia();
+    avisar(`Esquema de cores: ${ESQUEMAS[esquema].nome}.`);
+  } else if (t.name === 'def-fonte' && Object.hasOwn(FONTES, t.value)) {
+    fonte = t.value;
+    guardarOpcao(CHAVE_FONTE, fonte);
+    aplicarAparencia();
+    const f = FONTES[fonte];
+    avisar(fonteInstalada(f.teste) ? `Tipo de letra: ${f.nome}.` : `${f.nome} não está instalada neste dispositivo; é usada uma letra semelhante.`);
+  }
+});
+
+// --- Definições: geral e acerca ----------------------------------------------------------------
+function modoExecucao() {
+  if (window.__TAURI__) return 'Aplicação nativa (Tauri)';
+  if (window.__DADOS_EMBUTIDOS__) return 'Ficheiro HTML autónomo';
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return 'Aplicação web instalada (PWA)';
+  return 'Página web';
+}
+const grupoOpcoes = (titulo, nome, itens, actual) => `
+  <fieldset class="opcoes"><legend>${titulo}</legend><div class="opcoes-grelha">
+    ${itens.map(([valor, html]) => `<label class="opcao"><input type="radio" name="${nome}" value="${esc(valor)}" ${valor === actual ? 'checked' : ''}>${html}</label>`).join('')}
+  </div></fieldset>`;
+
+function htmlGeral() {
+  const d = (publicados || dados).actualizado;
+  const dadosEm = d ? `Dados publicados em ${new Intl.DateTimeFormat('pt-PT', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(d))}.` : 'Sem data de publicação nos dados.';
+  const links = window.__DADOS_EMBUTIDOS__ ? '' : `
+    <h4>Descarregar</h4>
+    <div class="ferramentas">
+      <a id="lig-autonomo" class="btn" href="Actividades-Formativas-e-Cientificas.html" download>HTML autónomo</a>
+      <a id="lig-zip" class="btn" href="Actividades-portatil.zip" download>ZIP portátil</a>
+      <a id="lig-windows" class="btn" href="Instalador-Windows.zip" download>Instalador para Windows</a>
+      <a id="lig-instaladores" class="btn" href="https://github.com/lspinhia/Area-C/releases/latest" target="_blank" rel="noopener">Instaladores (Windows, macOS, Linux)</a>
+    </div>`;
+  return `
+    <section class="cartao"><h3>Aparência</h3>
+      <p class="vazio" style="margin-top:0">As escolhas ficam guardadas neste dispositivo. O esquema de cores aplica-se ao modo claro e ao escuro.</p>
+      ${grupoOpcoes('Tema', 'def-tema', Object.entries(TEMAS).map(([k, v]) => [k, `<b>${v.nome}</b><small>${v.desc}</small>`]), tema)}
+      ${grupoOpcoes('Esquema de cores', 'def-esquema', Object.entries(ESQUEMAS).map(([k, v]) => [k, `<span class="amostra-cores" aria-hidden="true">${v.amostra.map((c) => `<i style="background:${c}"></i>`).join('')}</span><b>${v.nome}</b>`]), esquema)}
+      ${grupoOpcoes('Tipo de letra', 'def-fonte', Object.entries(FONTES).map(([k, v]) => [k, `<span class="amostra-fonte" style="font-family:var(--f-${v.f})">Actividades</span><b>${v.nome}</b><small>${v.desc}${fonteInstalada(v.teste) ? '' : ' · não instalada neste dispositivo'}</small>`]), fonte)}
+    </section>
+    <section class="cartao" style="margin-top:16px"><h3>Dados e ferramentas</h3>
+      <p>${dadosEm} Sem dados clínicos de doentes.</p>
+      <div class="ferramentas"><button class="btn" id="btn-modo-edicao" data-modo-edicao>${edicao ? 'Sair do modo de edição' : 'Modo de edição'}</button></div>
+      ${links}
+    </section>`;
+}
+
+function infoTecnica() {
+  const ev = (publicados || dados).eventos;
+  const datas = ev.map((e) => e.data).sort();
+  const rasc = (() => { try { return localStorage.getItem(CHAVE_RASCUNHO); } catch { return null; } })();
+  const origem = location.protocol === 'file:' ? 'Ficheiro local' : `${location.origin}${location.pathname}`;
+  const publicado = (publicados || dados).actualizado;
+  return [
+    ['Aplicação', 'Actividades Formativas e Científicas — Medicina Interna, Área C (ULS Santa Maria)'],
+    ['Versão', `${VERSAO_APP} (${fmt(DATA_VERSAO, { day: 'numeric', month: 'long', year: 'numeric' })})`],
+    ['Direitos de autor', `© ${DATA_VERSAO.slice(0, 4)} Luís Santos Pinheiro - Desenvolvido com o Claude Code`],
+    ['Modo de execução', modoExecucao()],
+    ['Endereço', origem],
+    ['Dados publicados em', publicado ? new Intl.DateTimeFormat('pt-PT', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(publicado)) : '—'],
+    ['Actividades', ev.length ? `${ev.length} (de ${fmt(datas[0], { day: 'numeric', month: 'short', year: 'numeric' })} a ${fmt(datas[datas.length - 1], { day: 'numeric', month: 'short', year: 'numeric' })})` : '0'],
+    ['Rascunho local', rasc ? `Sim (${(rasc.length / 1024).toFixed(1)} KB)` : 'Não'],
+    ['Ligação à Internet', navigator.onLine ? 'Com ligação' : 'Sem ligação'],
+    ['Funcionamento sem rede', 'serviceWorker' in navigator && location.protocol !== 'file:' ? (navigator.serviceWorker.controller ? 'Activo' : 'Ainda não activo (abra a aplicação mais uma vez com Internet)') : 'Não disponível neste modo'],
+    ['Caches', '…', 'ac-cache'],
+    ['Armazenamento usado', '…', 'ac-armaz'],
+    ['Aparência', `Tema ${TEMAS[tema].nome.toLowerCase()} (modo ${modoEfectivo()}) · cores ${ESQUEMAS[esquema].nome} · letra ${FONTES[fonte].nome}`],
+    ['Navegador', navigator.userAgent],
+    ['Idioma', navigator.language],
+    ['Ecrã', `${window.innerWidth} × ${window.innerHeight} px, densidade ${window.devicePixelRatio}`],
+    ['Tecnologia', 'HTML, CSS e JavaScript nativos (módulos ES), sem dependências externas; service worker para uso sem rede; dados em JSON'],
+    ['Código-fonte', 'https://github.com/lspinhia/Area-C', 'lig-fonte'],
+    ['Sítio público', 'https://lspinhia.github.io/Area-C/', 'lig-sitio'],
+    ['Privacidade', 'Sem dados clínicos de doentes e sem registo de presenças. O token do GitHub, quando usado, fica só neste navegador (por omissão, apenas nesta sessão).'],
+  ];
+}
+function htmlAcerca() {
+  const linhas = infoTecnica().map(([r, v, id]) => {
+    const conteudo = id && id.startsWith('lig-') ? ligacaoSegura(v, v) : esc(v);
+    return `<dt>${esc(r)}</dt><dd${id && !id.startsWith('lig-') ? ` id="${id}"` : ''}>${conteudo}</dd>`;
+  }).join('');
+  return `
+    <section class="cartao"><h3>Acerca</h3>
+      <dl class="tecnico">${linhas}</dl>
+      <div class="accoes" style="justify-content:flex-start"><button class="btn" data-copiar-info>Copiar informação técnica</button></div>
+    </section>`;
+}
+async function preencherAcerca() {
+  const cacheEl = $('#ac-cache');
+  const armazEl = $('#ac-armaz');
+  try {
+    const nomes = typeof caches !== 'undefined' ? (await caches.keys()).filter((k) => k.startsWith('actividades-')) : [];
+    if (cacheEl) cacheEl.textContent = nomes.length ? nomes.join(', ') : 'Nenhuma';
+  } catch { if (cacheEl) cacheEl.textContent = 'Indisponível'; }
+  try {
+    const e = await navigator.storage?.estimate?.();
+    if (armazEl) armazEl.textContent = e?.usage != null ? `${(e.usage / 1048576).toFixed(2)} MB${e.quota ? ` de ${Math.round(e.quota / 1048576)} MB disponíveis` : ''}` : 'Indisponível';
+  } catch { if (armazEl) armazEl.textContent = 'Indisponível'; }
+}
+function renderDefinicoes() {
+  const acerca = vista.sub === 'acerca';
+  main.innerHTML = `
+    <div class="cabecalho-sep"><div><h2>Definições</h2></div></div>
+    <nav class="subsep" aria-label="Secções das definições">
+      <a href="#definicoes" ${acerca ? '' : 'aria-current="page"'}>Geral</a>
+      <a href="#definicoes/acerca" ${acerca ? 'aria-current="page"' : ''}>Acerca</a>
+    </nav>
+    ${acerca ? htmlAcerca() : htmlGeral()}`;
+  if (acerca) preencherAcerca();
+}
+
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest('[data-modo-edicao], [data-copiar-info]');
+  if (!b) return;
+  if (b.hasAttribute('data-copiar-info')) {
+    const texto = [...main.querySelectorAll('dl.tecnico dt')].map((dt) => `${dt.textContent}: ${dt.nextElementSibling.textContent}`).join('\n');
+    try {
+      await navigator.clipboard.writeText(`Actividades Formativas e Científicas\n${texto}`);
+      avisar('Informação técnica copiada.');
+    } catch {
+      avisar('Não foi possível copiar automaticamente. Seleccione o texto e copie.');
+    }
+    return;
+  }
   edicao = !edicao;
   localStorage.setItem(CHAVE_EDICAO, edicao ? '1' : '0');
   if (edicao && haRascunho()) dados = JSON.parse(localStorage.getItem(CHAVE_RASCUNHO));
   if (!edicao) dados = structuredClone(publicados);
   cacheFeriados = null;
-  $('#btn-modo-edicao').textContent = edicao ? 'Sair do modo de edição' : 'Modo de edição';
   actualizarFaixa();
   avisar(edicao ? 'Modo de edição activo.' : 'Modo de consulta.');
   if (edicao) location.hash = 'edicao';
   else irPara();
 });
-
-// Tema claro/escuro: automático (sistema) → claro → escuro
-const TEMAS = ['auto', 'claro', 'escuro'];
-const ROTULOS_TEMA = { auto: 'Tema: auto', claro: 'Tema: claro', escuro: 'Tema: escuro' };
-function aplicarTema(t) {
-  if (t === 'auto') delete document.documentElement.dataset.tema;
-  else document.documentElement.dataset.tema = t;
-  $('#btn-tema').textContent = ROTULOS_TEMA[t];
-  const escuro = t === 'escuro' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  $('meta[name="theme-color"]').content = escuro ? '#0b1a2e' : '#123a6b';
-}
-let tema = localStorage.getItem('actividades-tema') || 'auto';
-if (!TEMAS.includes(tema)) tema = 'auto';
-aplicarTema(tema);
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => tema === 'auto' && aplicarTema('auto'));
-$('#btn-tema').addEventListener('click', () => {
-  tema = TEMAS[(TEMAS.indexOf(tema) + 1) % TEMAS.length];
-  localStorage.setItem('actividades-tema', tema);
-  aplicarTema(tema);
-  avisar(tema === 'auto' ? 'Tema automático (segue o sistema).' : `Tema ${tema}.`);
-});
-
-// Tipo de letra: as fontes têm de estar instaladas no dispositivo (não são descarregadas)
-const FONTES = {
-  '': { nome: 'Predefinida', teste: null },
-  arial: { nome: 'Arial', teste: 'Arial' },
-  'arial-narrow': { nome: 'Arial Narrow', teste: 'Arial Narrow' },
-};
-function fonteInstalada(nome) {
-  if (!nome) return true;
-  const ctx = document.createElement('canvas').getContext('2d');
-  const txt = 'mmmmmmmmmmlliWWW@@@ÁÇÃ';
-  return ['monospace', 'serif', 'sans-serif'].some((base) => {
-    ctx.font = `72px ${base}`;
-    const w0 = ctx.measureText(txt).width;
-    ctx.font = `72px "${nome}", ${base}`;
-    return ctx.measureText(txt).width !== w0;
-  });
-}
-function aplicarFonte(f) {
-  if (f) document.documentElement.dataset.fonte = f;
-  else delete document.documentElement.dataset.fonte;
-}
-{
-  const sel = $('#sel-fonte');
-  let actual = localStorage.getItem('actividades-fonte') || '';
-  if (!(actual in FONTES)) actual = '';
-  sel.innerHTML = Object.entries(FONTES)
-    .map(([k, v]) => `<option value="${k}" ${k === actual ? 'selected' : ''}>${v.nome}${fonteInstalada(v.teste) ? '' : ' (indisponível)'}</option>`)
-    .join('');
-  aplicarFonte(actual);
-  sel.addEventListener('change', () => {
-    localStorage.setItem('actividades-fonte', sel.value);
-    aplicarFonte(sel.value);
-    const f = FONTES[sel.value];
-    avisar(fonteInstalada(f.teste) ? `Tipo de letra: ${f.nome}.` : `${f.nome} não está instalada neste dispositivo; é usada uma letra semelhante.`);
-  });
-}
-
-// A versão autónoma não se descarrega a si própria
-if (window.__DADOS_EMBUTIDOS__) ['#lig-autonomo', '#lig-zip', '#lig-windows', '#lig-instaladores'].forEach((q) => $(q).remove());
 
 // Instalação (PWA)
 let pedidoInstalacao = null;
@@ -1355,12 +1496,12 @@ window.addEventListener('resize', () => {
 window.addEventListener('hashchange', irPara);
 
 // Arranque
-$('#rodape-versao').textContent = `Versão ${VERSAO_APP}${window.__DADOS_EMBUTIDOS__ ? ' (autónoma)' : ''}. `;
+$('#rodape-copyright').textContent = `© ${DATA_VERSAO.slice(0, 4)} Luís Santos Pinheiro - Desenvolvido com o Claude Code`;
+$('#rodape-versao').textContent = `Versão ${VERSAO_APP}`;
 if (new URLSearchParams(location.search).has('editar')) {
   edicao = true;
   localStorage.setItem(CHAVE_EDICAO, '1');
 }
-$('#btn-modo-edicao').textContent = edicao ? 'Sair do modo de edição' : 'Modo de edição';
 carregar().then(() => {
   actualizarFaixa();
   irPara();

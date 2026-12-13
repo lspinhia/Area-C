@@ -19,6 +19,10 @@ Exporta calendários `.ics` (subscrevíveis no Outlook, Google Calendar e Androi
 
 Depois de aberta uma vez, a aplicação funciona sem rede.
 
+### Numeração das versões
+
+`1.<funcionalidade>.<correcção>` (por exemplo 1.28.0): sobe o número do meio a cada funcionalidade ou alteração e o último a cada correcção pequena. O número está em `VERSAO_APP` (`actividades/js/app.js`) e tem de ser igual a `VERSAO` em `actividades/sw.js`; `DATA_VERSAO` é a data da versão e dela sai o ano do rodapé (`ferramentas/validar.mjs` verifica tudo). Ao gerar os instaladores (*Actions → Gerar instaladores*), indicar o mesmo número.
+
 ### Versões para distribuir
 
 - **HTML autónomo** (um só ficheiro, offline): `node ferramentas/gerar-autonomo.mjs dist`. O sítio publica também `Actividades-Formativas-e-Cientificas.html` e `Actividades-portatil.zip` (HTML + instruções), com ligações no rodapé.
@@ -30,7 +34,7 @@ Depois de aberta uma vez, a aplicação funciona sem rede.
 Todos os dados estão em [`actividades/data/actividades.json`](actividades/data/actividades.json).
 
 **Opção A — no próprio dashboard (recomendada).**
-1. Abra o endereço e use *Modo de edição* (rodapé), ou abra `…/Area-C/?editar`.
+1. Abra o endereço e use *Modo de edição* (Definições, a roda dentada ⚙ no fim dos separadores), ou abra `…/Area-C/?editar`.
 2. Edite, crie ou elimine actividades (qualquer separador ou calendário). As alterações ficam guardadas no dispositivo.
 3. No separador *Edição*: **Publicar alterações** (grava o JSON no repositório; requer um token do GitHub) ou **Exportar JSON** e carregue o ficheiro no repositório (*Add file → Upload files*, em `actividades/data/`).
 4. A página pública actualiza-se 1 a 2 minutos após a publicação.

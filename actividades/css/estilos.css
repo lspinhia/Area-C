@@ -220,9 +220,10 @@ dialog::backdrop { background: rgba(10, 20, 35, .5); }
 .dialogo-corpo .fechar { float: right; }
 .detalhe dt { font-size: .8rem; color: var(--suave); margin-top: 10px; }
 .detalhe dd { margin: 2px 0 0; }
-.formulario { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+.formulario { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .formulario .largo { grid-column: 1 / -1; }
 .formulario label { display: flex; flex-direction: column; gap: 4px; }
+.formulario input, .formulario select, .formulario textarea { min-width: 0; max-width: 100%; box-sizing: border-box; }
 .formulario label.linha { flex-direction: row; align-items: center; gap: 8px; color: var(--texto); }
 .linhas-dinamicas .linha-din { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; margin-bottom: 6px; }
 .aviso-dados { background: var(--aviso-fundo); color: var(--aviso); border-radius: 8px; padding: 8px 10px; font-size: .85rem; }
@@ -239,7 +240,7 @@ code { background: var(--fundo); padding: 1px 5px; border-radius: 4px; font-size
 @media (max-width: 700px) {
   main { padding: 12px; }
   .marca p { display: none; }
-  .formulario { grid-template-columns: 1fr; }
+  .formulario { grid-template-columns: minmax(0, 1fr); }
   .item { grid-template-columns: 4px 76px 1fr; }
   .item > :last-child:not(.oque) { display: none; }
   .mes .dia { min-height: 64px; padding: 2px; }

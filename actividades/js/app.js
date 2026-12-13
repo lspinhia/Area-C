@@ -1,14 +1,18 @@
 import {
-  TIPOS, ENFERMARIAS, AREAS, SETORES, responsavel, ESTADOS, GRAUS, iso, deIso, somarDias, pad, mapaFeriados, gerarAno, moverExterna, registarRemovida, ordenar,
+  TIPOS, ENFERMARIAS, AREAS, SETORES, responsavel, ESTADOS, GRAUS, iso, deIso, somarDias, pad, mapaFeriados, gerarAno, moverExterna, registarRemovida, ordenar, urlSegura, validarDados, fundirDados,
 } from './regras.js';
 import { gerarIcs, tituloEvento } from './ics.js';
 
 // Versão da aplicação (tem de coincidir com VERSAO em sw.js; ferramentas/validar.mjs verifica)
-const VERSAO_APP = 'v20';
+const VERSAO_APP = 'v21';
+
+// Ligação clicável só se for http, https ou mailto; caso contrário mostra apenas o texto.
+const ligacaoSegura = (url, texto) => (urlSegura(url) ? `<a href="${esc(String(url).trim())}" target="_blank" rel="noopener noreferrer">${esc(texto)}</a>` : esc(texto));
 
 // --- Estado ------------------------------------------------------------------
 const CHAVE_RASCUNHO = 'actividades-rascunho';
 const CHAVE_EDICAO = 'actividades-modo-edicao';
+const CHAVE_BASE = 'actividades-rascunho-base'; // versão publicada em que o rascunho começou
 const CHAVE_GITHUB = 'actividades-github';
 const TIPOS_SESSAO = ['clinica', 'externa', 'mensal', 'caml', 'visita'];
 const SEPARADORES = ['inicio', 'calendario', ...TIPOS_SESSAO, 'estatisticas', 'edicao'];
@@ -89,7 +93,19 @@ async function carregar() {
     main.innerHTML = `<div class="cartao"><h2>Não foi possível carregar os dados</h2><p>${esc(err.message)}</p></div>`;
     throw err;
   }
-  const rascunho = edicao && localStorage.getItem(CHAVE_RASCUNHO);
+  let rascunho = edicao && localStorage.getItem(CHAVE_RASCUNHO);
+  if (rascunho) {
+    // Um rascunho inválido (ficheiro importado com erros, versão antiga…) não pode deixar a aplicação inutilizável.
+    let ok = false;
+    try { ok = validarDados(JSON.parse(rascunho)).length === 0; } catch { ok = false; }
+    if (!ok) {
+      localStorage.setItem(CHAVE_RASCUNHO + '-invalido', rascunho);
+      localStorage.removeItem(CHAVE_RASCUNHO);
+      localStorage.removeItem(CHAVE_BASE);
+      rascunho = null;
+      setTimeout(() => avisar('O rascunho local estava inválido e foi posto de parte; está a ver os dados publicados.'), 500);
+    }
+  }
   dados = rascunho ? JSON.parse(rascunho) : structuredClone(publicados);
   dados.eventos.sort(ordenar);
   vista.ano = vista.anoEstat = anoPorDefeito();
@@ -105,7 +121,12 @@ function guardar(novosEventos, mensagem) {
   if (novosEventos) dados.eventos = novosEventos.sort(ordenar);
   dados.actualizado = new Date().toISOString();
   cacheFeriados = null;
-  localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify(dados));
+  try {
+    if (!localStorage.getItem(CHAVE_BASE)) localStorage.setItem(CHAVE_BASE, JSON.stringify(publicados));
+    localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify(dados));
+  } catch {
+    avisar('Atenção: não foi possível guardar o rascunho neste dispositivo (armazenamento cheio). Exporte o JSON para não perder as alterações.');
+  }
   actualizarFaixa();
   render();
   if (mensagem) avisar(mensagem);
@@ -754,7 +775,31 @@ async function publicarGithub(g) {
   const cab = { Authorization: `Bearer ${g.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
   const r1 = await fetch(`${url}?ref=${encodeURIComponent(g.ramo)}`, { headers: cab, cache: 'no-store' });
   if (!r1.ok && r1.status !== 404) throw new Error(`GitHub respondeu ${r1.status} ao ler o ficheiro. Verifique o token e o repositório.`);
-  const sha = r1.ok ? (await r1.json()).sha : undefined;
+  let sha;
+  let remoto = null;
+  if (r1.ok) {
+    const j = await r1.json();
+    sha = j.sha;
+    try { remoto = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(String(j.content).replace(/\n/g, '')), (c) => c.charCodeAt(0)))); } catch { remoto = null; }
+  }
+  // Conflito: alguém publicou depois de o rascunho ter começado?
+  if (remoto && validarDados(remoto).length === 0) {
+    let base = null;
+    try { base = JSON.parse(localStorage.getItem(CHAVE_BASE) || 'null'); } catch { base = null; }
+    if (remoto.actualizado !== (base?.actualizado ?? publicados?.actualizado)) {
+      const quando = remoto.actualizado ? new Date(remoto.actualizado).toLocaleString('pt-PT') : 'data desconhecida';
+      if (base) {
+        const { dados: fundidos, conflitos } = fundirDados(base, dados, remoto);
+        const aviso = conflitos.length
+          ? `Os dados publicados mudaram (${quando}) desde que começou a editar, e ${conflitos.length} item(ns) foram alterados dos dois lados (${conflitos.slice(0, 5).join(', ')}). As alterações separadas são juntas; nesses itens prevalece a sua versão.\n\nPublicar?`
+          : `Os dados publicados mudaram (${quando}) desde que começou a editar. As alterações de ambos serão juntas, sem perder nenhuma.\n\nPublicar?`;
+        if (!confirm(aviso)) throw new Error('Publicação cancelada. Nada foi alterado no GitHub.');
+        dados = fundidos;
+      } else if (!confirm(`Os dados publicados mudaram (${quando}) desde que começou a editar e não é possível juntá-los automaticamente. Publicar vai SUBSTITUIR essas alterações pelo seu rascunho.\n\nPublicar mesmo assim?`)) {
+        throw new Error('Publicação cancelada. Nada foi alterado no GitHub.');
+      }
+    }
+  }
   dados.actualizado = new Date().toISOString();
   const texto = JSON.stringify(dados, null, 2) + '\n';
   const bytes = new TextEncoder().encode(texto);
@@ -768,6 +813,7 @@ async function publicarGithub(g) {
   if (!r2.ok) throw new Error(`GitHub respondeu ${r2.status} ao gravar: ${(await r2.json().catch(() => ({}))).message || ''}`);
   publicados = structuredClone(dados);
   localStorage.removeItem(CHAVE_RASCUNHO);
+  localStorage.removeItem(CHAVE_BASE);
 }
 
 // --- Diálogos: detalhe e formulário ------------------------------------------------------
@@ -796,8 +842,8 @@ function mostrarDetalhe(id) {
       ${campo('Enfermaria', esc(e.enfermaria))}
       ${campo('Médico responsável', esc(e.responsavel))}
       ${campo('Local', esc(e.local))}
-      ${campo('Ligação', e.ligacao ? `<a href="${esc(e.ligacao)}" target="_blank" rel="noopener">${esc(e.ligacao)}</a>` : '')}
-      ${campo('Anexos', (e.anexos || []).map((a) => `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.nome || a.url)}</a>`).join('<br>'))}
+      ${campo('Ligação', e.ligacao ? ligacaoSegura(e.ligacao, e.ligacao) : '')}
+      ${campo('Anexos', (e.anexos || []).map((a) => ligacaoSegura(a.url, a.nome || a.url)).join('<br>'))}
       ${campo('Notas', esc(e.notas).replace(/\n/g, '<br>'))}
     </dl>
     <div class="accoes">
@@ -924,6 +970,8 @@ function gravarFormulario(f) {
   const { e, trocar } = lerFormulario(f);
   if (e.fim <= e.inicio) return avisar('A hora de fim deve ser posterior à de início.');
   if (e.tipo === 'visita' && !e.enfermaria) return avisar('Indique o sector (enfermaria) da visita.');
+  if (e.ligacao && !urlSegura(e.ligacao)) return avisar('A ligação tem de começar por https://, http:// ou mailto:.');
+  if (e.anexos.some((a) => !urlSegura(a.url))) return avisar('Os endereços dos anexos têm de começar por https://, http:// ou mailto:.');
   let lista = dados.eventos;
   let idFinal = id;
   if (id) {
@@ -1036,6 +1084,7 @@ document.addEventListener('click', async (ev) => {
   if ('descartar' in d) {
     if (!confirm('Descartar todas as alterações locais e voltar aos dados publicados?')) return;
     localStorage.removeItem(CHAVE_RASCUNHO);
+    localStorage.removeItem(CHAVE_BASE);
     dados = structuredClone(publicados);
     cacheFeriados = null;
     actualizarFaixa();
@@ -1084,7 +1133,8 @@ document.addEventListener('change', (ev) => {
     t.files[0].text().then((txt) => {
       try {
         const novo = JSON.parse(txt);
-        if (!Array.isArray(novo.eventos)) throw new Error('Ficheiro sem lista de eventos.');
+        const erros = validarDados(novo);
+        if (erros.length) throw new Error(`${erros.slice(0, 4).join('; ')}${erros.length > 4 ? ` (e mais ${erros.length - 4})` : ''}`);
         dados = { configuracao: dados.configuracao, ...novo };
         guardar(dados.eventos, `Importadas ${dados.eventos.length} actividades.`);
       } catch (err) {
@@ -1262,7 +1312,8 @@ async function actualizarOnline() {
     clearTimeout(t);
     if (!r.ok) return;
     const novos = await r.json();
-    if (!Array.isArray(novos.eventos) || !novos.eventos.length) return;
+    if (validarDados(novos).length || !novos.eventos.length) return;
+    if ((novos.actualizado || '') < (publicados.actualizado || '')) return; // nunca trocar por dados mais antigos
     try { localStorage.setItem(CHAVE_CACHE_PUBLICADOS, JSON.stringify(novos)); } catch { /* sem espaço: ignora */ }
     if (JSON.stringify(novos.eventos) === JSON.stringify(publicados.eventos) && novos.configuracao && JSON.stringify(novos.configuracao) === JSON.stringify(publicados.configuracao)) return;
     publicados = novos;

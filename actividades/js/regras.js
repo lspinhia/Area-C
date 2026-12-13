@@ -320,3 +320,85 @@ export function moverExterna(eventos, idExterna, novaData, config = {}) {
   }
   return resultado.sort(ordenar);
 }
+
+// --- Segurança e validação dos dados ----------------------------------------------
+// Só se aceitam ligações http, https e mailto (nunca javascript:, data:, etc.).
+export function urlSegura(u) {
+  try {
+    return ['http:', 'https:', 'mailto:'].includes(new URL(String(u).trim()).protocol);
+  } catch {
+    return false;
+  }
+}
+
+// Devolve a lista de erros de um objecto de dados (vazia se estiver válido).
+export function validarDados(dados) {
+  const erros = [];
+  if (!dados || typeof dados !== 'object' || Array.isArray(dados)) return ['O ficheiro não tem a estrutura esperada.'];
+  if (!Array.isArray(dados.eventos)) return ['Ficheiro sem lista de eventos.'];
+  if (dados.configuracao !== undefined && (typeof dados.configuracao !== 'object' || dados.configuracao === null || Array.isArray(dados.configuracao))) {
+    erros.push('Configuração inválida.');
+  }
+  const ids = new Set();
+  for (const e of dados.eventos) {
+    if (!e || typeof e !== 'object' || Array.isArray(e)) {
+      erros.push('Há um evento com formato inválido.');
+      continue;
+    }
+    const ref = e.id || JSON.stringify(e).slice(0, 60);
+    if (!e.id) erros.push(`Evento sem id: ${ref}`);
+    if (ids.has(e.id)) erros.push(`Id repetido: ${e.id}`);
+    ids.add(e.id);
+    if (!TIPOS[e.tipo]) erros.push(`${ref}: tipo desconhecido "${e.tipo}"`);
+    if (!ESTADOS[e.estado]) erros.push(`${ref}: estado desconhecido "${e.estado}"`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.data || '')) erros.push(`${ref}: data inválida`);
+    if (!/^\d{2}:\d{2}$/.test(e.inicio || '') || !/^\d{2}:\d{2}$/.test(e.fim || '')) erros.push(`${ref}: hora inválida`);
+    else if (e.fim <= e.inicio) erros.push(`${ref}: a hora de fim deve ser posterior à de início`);
+    if (e.areaResponsavel && !AREAS.includes(e.areaResponsavel)) erros.push(`${ref}: área responsável inválida "${e.areaResponsavel}"`);
+    if (e.setorResponsavel && !SETORES.includes(e.setorResponsavel)) erros.push(`${ref}: sector responsável inválido "${e.setorResponsavel}"`);
+    if (e.tipo === 'visita' && !ENFERMARIAS.includes(e.enfermaria)) erros.push(`${ref}: enfermaria em falta ou inválida`);
+    if (e.oradores !== undefined && !Array.isArray(e.oradores)) erros.push(`${ref}: lista de oradores inválida`);
+    if (e.anexos !== undefined && !Array.isArray(e.anexos)) erros.push(`${ref}: lista de anexos inválida`);
+    if (e.ligacao && !urlSegura(e.ligacao)) erros.push(`${ref}: ligação não permitida (só http, https ou mailto)`);
+    for (const a of Array.isArray(e.anexos) ? e.anexos : []) {
+      if (!a || !urlSegura(a.url)) erros.push(`${ref}: anexo com endereço não permitido`);
+    }
+  }
+  for (const c of dados.configuracao?.datasRemovidas || []) {
+    if (!/^(clinica|externa|mensal)\|\d{4}-\d{2}-\d{2}$/.test(c)) erros.push(`datasRemovidas: entrada inválida "${c}"`);
+  }
+  return erros;
+}
+
+// Fusão a três vias: «base» é a versão publicada em que o rascunho começou, «meu» o rascunho,
+// «deles» o que está agora publicado. Alterações em actividades diferentes juntam-se; se a mesma
+// actividade mudou dos dois lados, prevalece a minha e o id fica em «conflitos».
+export function fundirDados(base, meu, deles) {
+  const porId = (l) => new Map((l || []).map((e) => [e.id, e]));
+  const b = porId(base.eventos);
+  const m = porId(meu.eventos);
+  const d = porId(deles.eventos);
+  const igual = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const conflitos = [];
+  const resultado = new Map(d);
+  for (const id of new Set([...b.keys(), ...m.keys()])) {
+    const eb = b.get(id);
+    const em = m.get(id);
+    const ed = d.get(id);
+    if (igual(eb, em) || igual(em, ed)) continue;
+    if (!igual(eb, ed)) conflitos.push(id);
+    if (em) resultado.set(id, em);
+    else resultado.delete(id);
+  }
+  let configuracao = deles.configuracao;
+  if (!igual(base.configuracao, meu.configuracao) && !igual(meu.configuracao, deles.configuracao)) {
+    if (!igual(base.configuracao, deles.configuracao)) conflitos.push('configuração');
+    configuracao = { ...meu.configuracao };
+  }
+  if (configuracao) {
+    configuracao = { ...configuracao };
+    const un = [...new Set([...(meu.configuracao?.datasRemovidas || []), ...(deles.configuracao?.datasRemovidas || [])])].sort();
+    if (un.length) configuracao.datasRemovidas = un;
+  }
+  return { dados: { ...deles, configuracao, eventos: [...resultado.values()].sort(ordenar), actualizado: new Date().toISOString() }, conflitos };
+}

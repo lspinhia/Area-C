@@ -1,5 +1,5 @@
 // Exportação iCalendar (RFC 5545). Módulo partilhado pelo navegador e pelo Node.
-import { TIPOS, ESTADOS, responsavel } from './regras.js';
+import { TIPOS, ESTADOS, responsavel, urlSegura } from './regras.js';
 
 const escapar = (t = '') =>
   String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
@@ -92,7 +92,7 @@ export function gerarIcs(eventos, nomeCalendario = 'Actividades formativas e cie
       `CATEGORIES:${escapar(TIPOS[e.tipo]?.curto || e.tipo)}`,
       `STATUS:${e.estado === 'cancelada' ? 'CANCELLED' : 'CONFIRMED'}`,
       ...(e.local ? [`LOCATION:${escapar(e.local)}`] : []),
-      ...(e.ligacao ? [`URL:${e.ligacao}`] : []),
+      ...(e.ligacao && urlSegura(e.ligacao) ? [`URL:${e.ligacao}`] : []),
       'END:VEVENT',
     );
   }

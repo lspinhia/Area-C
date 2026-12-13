@@ -177,7 +177,8 @@ export function gerarAno(ano, config = {}, existentes = []) {
   const fer = mapaFeriados([ano], config.feriadosAdicionais);
   const pausas = config.pausas || [];
   const ids = new Set(existentes.map((e) => e.id));
-  const ocupado = new Set(existentes.map((e) => `${e.tipo}|${e.data}`));
+  // Datas que o utilizador apagou de propósito (config.datasRemovidas) não voltam a ser geradas.
+  const ocupado = new Set([...existentes.map((e) => `${e.tipo}|${e.data}`), ...(config.datasRemovidas || [])]);
   const novas = [];
   const avisos = [];
   const bloqueado = (d) => {
@@ -185,10 +186,11 @@ export function gerarAno(ano, config = {}, existentes = []) {
     return (f && !f.facultativo) || emPausa(d, pausas);
   };
   const juntar = (s) => {
-    if (ids.has(s.id) || ocupado.has(`${s.tipo}|${s.data}`)) return;
+    if (ids.has(s.id) || ocupado.has(`${s.tipo}|${s.data}`)) return false;
     ids.add(s.id);
     ocupado.add(`${s.tipo}|${s.data}`);
     novas.push(s);
+    return true;
   };
 
   // Datas das sessões externas: as já existentes nesse mês prevalecem (data editada).
@@ -214,7 +216,7 @@ export function gerarAno(ano, config = {}, existentes = []) {
         }
         const s = novaSessao('externa', iso(d), config, nota);
         juntar(s);
-        externasPorMes.set(chave, iso(d));
+        externasPorMes.set(chave, iso(d)); // a data fica reservada para a externa, mesmo que tenha sido apagada
         if (nota) avisos.push(`${chave}: ${nota}`);
       }
     }
@@ -271,6 +273,14 @@ export function responsavel(e) {
   return null;
 }
 
+// Regista que uma sessão periódica foi apagada (ou mudou de data), para a geração não a repor.
+export function registarRemovida(config, e) {
+  if (!['clinica', 'externa', 'mensal'].includes(e.tipo)) return;
+  config.datasRemovidas = config.datasRemovidas || [];
+  const chave = `${e.tipo}|${e.data}`;
+  if (!config.datasRemovidas.includes(chave)) config.datasRemovidas.push(chave);
+}
+
 export const ordenar = (a, b) =>
   a.data.localeCompare(b.data) || a.inicio.localeCompare(b.inicio) || a.tipo.localeCompare(b.tipo);
 
@@ -287,24 +297,26 @@ export function moverExterna(eventos, idExterna, novaData, config = {}) {
   if (antiga === novaData) return lista;
   ext.data = novaData;
   ext.id = `externa-${novaData}`;
-  // Remover a clínica da nova data (se ainda não tiver conteúdo) ou cancelá-la.
-  const resultado = [];
-  for (const e of lista) {
-    if (e.tipo === 'clinica' && e.data === novaData) {
-      const vazia = !e.titulo && !(e.oradores || []).length && !e.notas;
-      if (vazia) continue;
-      e.estado = 'cancelada';
-      e.notas = `${e.notas ? e.notas + ' ' : ''}Substituída pela sessão externa.`.trim();
-    }
-    resultado.push(e);
-  }
-  // Repor a clínica na data antiga, se for terça-feira e não feriado.
+  // A sessão clínica que estava na nova data troca de lugar com a externa: passa para a data antiga
+  // (mantendo sector, tema, oradores e notas). Nunca se apaga uma sessão.
   const fer = mapaFeriados([Number(antiga.slice(0, 4))], config.feriadosAdicionais);
   const f = fer.get(antiga);
-  if (deIso(antiga).getDay() === 2 && !(f && !f.facultativo)) {
-    const existente = resultado.find((e) => e.tipo === 'clinica' && e.data === antiga);
-    if (existente) existente.estado = 'planeada';
-    else resultado.push(novaSessao('clinica', antiga, config));
+  const antigaServe = deIso(antiga).getDay() === 2 && !(f && !f.facultativo);
+  const resultado = [...lista];
+  const deslocada = resultado.find((e) => e.tipo === 'clinica' && e.data === novaData);
+  const naAntiga = resultado.find((e) => e.tipo === 'clinica' && e.data === antiga);
+  if (deslocada && antigaServe && !naAntiga) {
+    deslocada.data = antiga;
+    deslocada.id = `clinica-${antiga}`;
+  } else {
+    if (deslocada) {
+      deslocada.estado = 'cancelada';
+      deslocada.notas = `${deslocada.notas ? deslocada.notas + ' ' : ''}Substituída pela sessão externa.`.trim();
+    }
+    if (antigaServe) {
+      if (naAntiga) naAntiga.estado = 'planeada';
+      else resultado.push(novaSessao('clinica', antiga, config));
+    }
   }
   return resultado.sort(ordenar);
 }

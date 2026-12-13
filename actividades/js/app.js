@@ -1,7 +1,10 @@
 import {
-  TIPOS, ENFERMARIAS, AREAS, SETORES, responsavel, ESTADOS, GRAUS, iso, deIso, somarDias, pad, mapaFeriados, gerarAno, moverExterna, ordenar,
+  TIPOS, ENFERMARIAS, AREAS, SETORES, responsavel, ESTADOS, GRAUS, iso, deIso, somarDias, pad, mapaFeriados, gerarAno, moverExterna, registarRemovida, ordenar,
 } from './regras.js';
 import { gerarIcs, tituloEvento } from './ics.js';
+
+// Versão da aplicação (tem de coincidir com VERSAO em sw.js; ferramentas/validar.mjs verifica)
+const VERSAO_APP = 'v20';
 
 // --- Estado ------------------------------------------------------------------
 const CHAVE_RASCUNHO = 'actividades-rascunho';
@@ -929,6 +932,7 @@ function gravarFormulario(f) {
       lista = moverExterna(lista, id, e.data, dados.configuracao);
       idFinal = `externa-${e.data}`;
     }
+    else if (orig.data !== e.data) registarRemovida(dados.configuracao, orig);
     lista = lista.map((x) => (x.id === idFinal ? { id: idFinal, ...e } : x));
   } else {
     idFinal = `${e.tipo}-${e.data}-${Date.now().toString(36)}`;
@@ -1004,6 +1008,7 @@ document.addEventListener('click', async (ev) => {
     const e = dados.eventos.find((x) => x.id === d.eliminar);
     if (!confirm(`Eliminar «${tituloEvento(e)}» de ${fmtCurta(e.data)}? Em alternativa, pode marcá-la como cancelada.`)) return;
     dialogo.close();
+    registarRemovida(dados.configuracao, e);
     return guardar(dados.eventos.filter((x) => x.id !== d.eliminar), 'Actividade eliminada.');
   }
   if ('removerLinha' in d) return t.closest('.linha-din').remove();
@@ -1236,6 +1241,7 @@ window.addEventListener('resize', () => {
 window.addEventListener('hashchange', irPara);
 
 // Arranque
+$('#rodape-versao').textContent = `Versão ${VERSAO_APP}${window.__DADOS_EMBUTIDOS__ ? ' (autónoma)' : ''}. `;
 if (new URLSearchParams(location.search).has('editar')) {
   edicao = true;
   localStorage.setItem(CHAVE_EDICAO, '1');

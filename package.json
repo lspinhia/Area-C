@@ -6,6 +6,7 @@
   "scripts": {
     "gerar-ano": "node ferramentas/gerar-ano.mjs",
     "gerar-ics": "node ferramentas/gerar-ics.mjs",
-    "validar": "node ferramentas/validar.mjs"
+    "validar": "node ferramentas/validar.mjs",
+    "testar": "node --test ferramentas/testes.mjs"
   }
 }

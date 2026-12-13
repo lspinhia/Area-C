@@ -9,6 +9,12 @@ for (const d of duplicadas(dados.eventos || [])) erros.push(`Sessões repetidas 
 // A versão da aplicação (app.js) e a da cache do service worker têm de coincidir
 const versaoApp = readFileSync(new URL('../actividades/js/app.js', import.meta.url), 'utf8').match(/const VERSAO_APP = '([^']+)'/)?.[1];
 const versaoSw = readFileSync(new URL('../actividades/sw.js', import.meta.url), 'utf8').match(/const VERSAO = '([^']+)'/)?.[1];
+if (!/^1\.\d+\.\d+$/.test(versaoApp || '')) erros.push(`Versão fora do formato 1.x.y: ${versaoApp}`);
+// A data da versão (de onde sai o ano do rodapé) tem de ser uma data válida que não esteja no futuro
+const dataVersao = readFileSync(new URL('../actividades/js/app.js', import.meta.url), 'utf8').match(/const DATA_VERSAO = '([^']+)'/)?.[1];
+if (!/^\d{4}-\d{2}-\d{2}$/.test(dataVersao || '') || Number.isNaN(Date.parse(dataVersao)) || dataVersao > new Date().toISOString().slice(0, 10)) {
+  erros.push(`DATA_VERSAO inválida ou no futuro: ${dataVersao}`);
+}
 if (!versaoApp || versaoApp !== versaoSw) erros.push(`Versões diferentes: app.js=${versaoApp}, sw.js=${versaoSw}`);
 // A política de segurança (CSP) autoriza o script inline do index.html por hash: tem de coincidir
 const html = readFileSync(new URL('../actividades/index.html', import.meta.url), 'utf8');

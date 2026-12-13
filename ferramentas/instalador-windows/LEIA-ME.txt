@@ -1,0 +1,17 @@
+ACTIVIDADES FORMATIVAS E CIENTÍFICAS — Medicina Interna, Área C
+Instalador para Windows
+
+1. Extraia TODO o ficheiro ZIP para uma pasta (por exemplo, o Ambiente de trabalho).
+2. Faça duplo clique em «Instalar.bat».
+3. A aplicação fica em C:\Apps\Actividades Área C e são criados atalhos com o
+   ícone no Ambiente de trabalho e no menu Iniciar.
+
+Notas
+- Não precisa de direitos de administrador e não altera mais nada no sistema.
+- Se o Windows avisar («O Windows protegeu o seu computador»), escolha «Mais informações»
+  e depois «Executar mesmo assim»: o instalador não está assinado digitalmente.
+- O ficheiro Instalar.ps1 é texto simples e pode ser lido no Bloco de Notas.
+- A aplicação abre numa janela própria do Edge ou do Chrome. Precisa de Internet só para
+  actualizar os dados publicados; sem rede mostra os últimos dados que conhece.
+- Para actualizar a aplicação, execute o Instalar.bat de uma versão mais recente.
+- Para remover: Desinstalar.bat, na pasta C:\Apps\Actividades Área C.

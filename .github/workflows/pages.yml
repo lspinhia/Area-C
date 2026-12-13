@@ -37,6 +37,10 @@ jobs:
           cp actividades/Actividades-Formativas-e-Cientificas.html /tmp/portatil/
           cp ferramentas/LEIA-ME-portatil.txt /tmp/portatil/LEIA-ME.txt
           (cd /tmp/portatil && zip -q -r "$GITHUB_WORKSPACE/actividades/Actividades-portatil.zip" .)
+      - name: Gerar instalador para Windows (.bat)
+        run: |
+          node ferramentas/gerar-instalador-windows.mjs /tmp/instalador-windows
+          (cd /tmp/instalador-windows && zip -q -r "$GITHUB_WORKSPACE/actividades/Instalador-Windows.zip" .)
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

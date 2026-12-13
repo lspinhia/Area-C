@@ -4,7 +4,7 @@ import {
 import { gerarIcs, tituloEvento } from './ics.js';
 
 // Versão da aplicação (tem de coincidir com VERSAO em sw.js; ferramentas/validar.mjs verifica)
-const VERSAO_APP = 'v23';
+const VERSAO_APP = 'v24';
 
 // Ligação clicável só se for http, https ou mailto; caso contrário mostra apenas o texto.
 const ligacaoSegura = (url, texto) => (urlSegura(url) ? `<a href="${esc(String(url).trim())}" target="_blank" rel="noopener noreferrer">${esc(texto)}</a>` : esc(texto));
@@ -1319,7 +1319,7 @@ function aplicarFonte(f) {
 }
 
 // A versão autónoma não se descarrega a si própria
-if (window.__DADOS_EMBUTIDOS__) ['#lig-autonomo', '#lig-zip', '#lig-instaladores'].forEach((q) => $(q).remove());
+if (window.__DADOS_EMBUTIDOS__) ['#lig-autonomo', '#lig-zip', '#lig-windows', '#lig-instaladores'].forEach((q) => $(q).remove());
 
 // Instalação (PWA)
 let pedidoInstalacao = null;

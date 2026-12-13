@@ -1,0 +1,34 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Actividades Área C",
+  "version": "1.0.0",
+  "identifier": "pt.ulssm.medicina.areac.actividades",
+  "build": {
+    "frontendDist": "../app"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "Actividades Formativas e Científicas",
+        "width": 1280,
+        "height": 860,
+        "minWidth": 380,
+        "minHeight": 480
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "dmg", "deb", "appimage"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "category": "Medical",
+    "shortDescription": "Actividades formativas e científicas da Área C",
+    "windows": {
+      "nsis": { "languages": ["PortugueseBR"], "installMode": "currentUser" }
+    }
+  }
+}

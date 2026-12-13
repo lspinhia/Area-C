@@ -301,7 +301,8 @@ tr[style*="--rc"] td:first-child { box-shadow: inset 4px 0 0 var(--rc); }
 /* Tipos de letra seleccionáveis (instaladas no dispositivo; sem ficheiros de letra incluídos) */
 :root[data-fonte="arial"] { --fonte: Arial, "Liberation Sans", Helvetica, sans-serif; }
 :root[data-fonte="arial-narrow"] { --fonte: "Arial Narrow", "Liberation Sans Narrow", "Nimbus Sans Narrow", Arial, sans-serif; }
-.sel-fonte select { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 8px; min-height: 36px; padding: 0 6px; font-size: .88rem; max-width: 150px; }
+.sel-fonte select { -webkit-appearance: none; appearance: none; background-color: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 8px; min-height: 36px; padding: 0 24px 0 8px; font-size: .88rem; max-width: 150px;
+  background-image: linear-gradient(45deg, transparent 50%, #fff 50%), linear-gradient(135deg, #fff 50%, transparent 50%); background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
 .sel-fonte select option { color: #1b2430; background: #fff; }
 .so-leitor { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 700px) {

@@ -518,3 +518,84 @@ dialog[open] { animation: entrar .18s ease-out; }
 @media print {
   .nav-movel, .faixa-update { display: none !important; }
 }
+
+/* --- Melhorias 1.30.0: QR Code, Calendário mensal PDF, Resumo por orador e Cartaz --- */
+.qr-caixa { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.qr-caixa-info { flex: 1; min-width: 0; }
+.qr-caixa-info p { margin: 0 0 8px; }
+.qr-svg {
+  border: 1px solid var(--linha); border-radius: 8px; background: #fff; padding: 4px;
+  display: block; flex-shrink: 0;
+}
+.qr-modal { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 14px 0; text-align: center; }
+.qr-modal .qr-svg { width: 196px; height: 196px; padding: 8px; }
+.qr-modal code { word-break: break-all; }
+@media (max-width: 520px) {
+  .qr-caixa { flex-direction: column; align-items: flex-start; }
+}
+
+@media print {
+  #impressao .cab-imp { justify-content: space-between; }
+  #impressao .cab-imp-esq { display: flex; align-items: center; gap: 12px; }
+  #impressao .cab-imp-qr { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 6.8pt; color: #555; margin-left: auto; flex-shrink: 0; }
+  #impressao .cab-imp-qr .qr-svg { border: 1px solid #dde3ea; padding: 2px; border-radius: 4px; width: 64px; height: 64px; }
+
+  /* Calendário mensal para afixar (1 mês por página A4 paisagem) */
+  #impressao .cal-imp-pagina { break-after: page; page-break-after: always; }
+  #impressao .cal-imp-pagina:last-child { break-after: auto; page-break-after: auto; }
+  #impressao .cal-imp-grelha {
+    display: grid; grid-template-columns: repeat(7, 1fr);
+    border: 1px solid #b8c4d4; background: #b8c4d4; gap: 1px; margin-bottom: 6px;
+  }
+  #impressao .cal-imp-dsem {
+    background: #eaf0f7; color: #123a6b; text-align: center; font-size: 8pt; font-weight: 700; padding: 4px 2px;
+  }
+  #impressao .cal-imp-dia {
+    background: #fff; min-height: 24mm; padding: 3px 4px; display: flex; flex-direction: column; gap: 2px; min-width: 0;
+  }
+  #impressao .cal-imp-dia.fora { background: #f4f6f9; color: #99a3b2; }
+  #impressao .cal-imp-dia.feriado { background: #faf5e8; }
+  #impressao .cal-imp-num { font-size: 8.5pt; font-weight: 700; line-height: 1; }
+  #impressao .cal-imp-fer { font-size: 6.5pt; color: #8a5a00; line-height: 1.1; }
+  #impressao .cal-imp-ev {
+    border-left: 3px solid var(--c); background: color-mix(in srgb, var(--c) 12%, #fff);
+    border-radius: 2px; padding: 2px 3px; font-size: 6.8pt; line-height: 1.15; break-inside: avoid;
+  }
+  #impressao .cal-imp-ev.canc { opacity: .55; text-decoration: line-through; }
+  #impressao .cal-imp-ev b { display: block; font-size: 6.8pt; }
+
+  /* Resumo por orador (CV / Internato) */
+  #impressao .resumo-kpis {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 10px 0 12px;
+  }
+  #impressao .resumo-kpi {
+    border: 1px solid #c8d3e0; border-radius: 6px; padding: 8px 10px; background: #f7f9fc;
+  }
+  #impressao .resumo-kpi b { display: block; font-size: 16pt; color: #123a6b; line-height: 1.1; }
+  #impressao .resumo-kpi span { font-size: 7.8pt; color: #555; }
+  #impressao .resumo-rodape {
+    margin-top: 14px; padding-top: 8px; border-top: 1px solid #c8d3e0; font-size: 7.8pt; color: #555;
+    display: flex; justify-content: space-between; gap: 12px;
+  }
+
+  /* Cartaz de sessão única para afixar */
+  #impressao .cartaz-imp {
+    border: 2px solid var(--c, #123a6b); border-radius: 14px; padding: 14mm 16mm; text-align: center;
+    max-width: 240mm; margin: 0 auto; break-inside: avoid;
+  }
+  #impressao .cartaz-imp .cartaz-topo { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 10mm; }
+  #impressao .cartaz-imp .cartaz-topo img { border-radius: 12px; }
+  #impressao .cartaz-imp .cartaz-tipo {
+    display: inline-block; padding: 4px 14px; border-radius: 999px; background: var(--c); color: #fff;
+    font-size: 11pt; font-weight: 700; margin-bottom: 6mm;
+  }
+  #impressao .cartaz-imp .cartaz-data {
+    display: inline-block; background: color-mix(in srgb, var(--c) 12%, #fff); border: 2px solid var(--c);
+    color: #111; border-radius: 12px; padding: 6px 20px; font-size: 26pt; font-weight: 800; margin: 0 auto 3mm;
+  }
+  #impressao .cartaz-imp .cartaz-hora { font-size: 14pt; color: #333; margin: 0 0 8mm; text-transform: capitalize; }
+  #impressao .cartaz-imp h1.cartaz-titulo { font-size: 22pt; color: #123a6b; margin: 0 0 6mm; line-height: 1.2; }
+  #impressao .cartaz-imp .cartaz-meta { font-size: 12pt; color: #222; margin: 3px 0; }
+  #impressao .cartaz-imp .cartaz-qr { margin-top: 10mm; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 9pt; color: #444; }
+  #impressao .cartaz-imp .cartaz-qr .qr-svg { width: 130px; height: 130px; padding: 6px; border: 1px solid #c8d3e0; border-radius: 8px; }
+}

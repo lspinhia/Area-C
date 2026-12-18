@@ -2,8 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { feriados, gerarAno, moverExterna, conflitoMesmoDia, duplicadas, idLivre, registarRemovida, pascoa, iso, urlSegura, validarDados, fundirDados, resumoAlteracoes } from '../actividades/js/regras.js';
+import { feriados, gerarAno, moverExterna, conflitoMesmoDia, duplicadas, idLivre, registarRemovida, pascoa, iso, urlSegura, validarDados, fundirDados, resumoAlteracoes, sessoesDoParticipante } from '../actividades/js/regras.js';
 import { gerarIcs } from '../actividades/js/ics.js';
+import { qrMatriz, qrSvg } from '../actividades/js/qr.js';
 
 const dados = JSON.parse(readFileSync(new URL('../actividades/data/actividades.json', import.meta.url), 'utf8'));
 
@@ -166,4 +167,47 @@ test('gerarIcs inclui lembrete VALARM apenas em sessões activas', () => {
   assert.equal((ics.match(/BEGIN:VALARM/g) || []).length, 1);
   assert.ok(ics.includes('TRIGGER:-PT30M'));
   assert.ok(ics.includes('END:VALARM'));
+});
+
+test('qrMatriz e qrSvg geram QR ISO válido para URLs da aplicação', () => {
+  const m1 = qrMatriz('https://lspinhia.github.io/Area-C/'); // 34 bytes → versão 3
+  assert.equal(m1.versao, 3);
+  assert.equal(m1.tamanho, 29);
+  assert.equal(m1.modulos.length, 29);
+  // Módulo escuro obrigatório: (4 * versao + 9, 8)
+  assert.equal(m1.modulos[4 * m1.versao + 9][8], 1);
+  // Cantos dos 3 padrões finder
+  for (const [r, c] of [[0, 0], [0, m1.tamanho - 7], [m1.tamanho - 7, 0]]) {
+    assert.equal(m1.modulos[r][c], 1);
+    assert.equal(m1.modulos[r + 3][c + 3], 1);
+    assert.equal(m1.modulos[r + 1][c + 1], 0);
+  }
+  const m2 = qrMatriz('https://lspinhia.github.io/Area-C/#ev/externa-2027-01-12'); // 56 bytes → versão 4
+  assert.equal(m2.versao, 4);
+  assert.equal(m2.tamanho, 33);
+  assert.equal(m2.modulos[4 * m2.versao + 9][8], 1);
+  const svg = qrSvg('https://lspinhia.github.io/Area-C/', { tamanhoPx: 120, rotulo: 'Teste QR' });
+  assert.ok(svg.startsWith('<svg class="qr-svg"'));
+  assert.ok(svg.includes('viewBox="0 0 37 37"'));
+  assert.ok(svg.includes('aria-label="Teste QR"'));
+  assert.throws(() => qrMatriz('x'.repeat(120)), /demasiado longo/);
+});
+
+test('sessoesDoParticipante agrupa orador e moderador, filtra por ano e exclui canceladas', () => {
+  const base = dados.eventos[0];
+  const evs = [
+    { ...base, id: 'p1', data: '2027-02-01', estado: 'realizada', oradores: [{ nome: 'Ana Silva', grau: 'Especialista' }], moderador: '' },
+    { ...base, id: 'p2', data: '2027-03-01', estado: 'planeada', oradores: [], moderador: 'ana silva' },
+    { ...base, id: 'p3', data: '2027-04-01', estado: 'realizada', oradores: [{ nome: 'Ana Silva', grau: 'Especialista' }], moderador: 'Ana Silva' },
+    { ...base, id: 'p4', data: '2027-05-01', estado: 'cancelada', oradores: [{ nome: 'Ana Silva', grau: 'Especialista' }], moderador: '' },
+    { ...base, id: 'p5', data: '2028-01-10', estado: 'planeada', oradores: [{ nome: 'Ana Silva', grau: 'Especialista' }], moderador: '' },
+  ];
+  const r2027 = sessoesDoParticipante(evs, 'Ana Silva', 2027);
+  assert.equal(r2027.todas.length, 3);
+  assert.equal(r2027.apresentacoes, 2);
+  assert.equal(r2027.moderacoes, 2);
+  assert.equal(r2027.grau, 'Especialista');
+  assert.deepEqual(r2027.todas[2].papeis, ['Orador', 'Moderador']);
+  const rTodos = sessoesDoParticipante(evs, 'Ana Silva', null);
+  assert.equal(rTodos.todas.length, 4);
 });

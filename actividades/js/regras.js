@@ -462,3 +462,31 @@ export function resumoAlteracoes(base, actual) {
   const configAlterada = JSON.stringify(base?.configuracao) !== JSON.stringify(actual?.configuracao);
   return { adicionadas, alteradas, eliminadas, configAlterada };
 }
+
+// Reúne todas as sessões não canceladas em que um participante esteve como orador ou moderador.
+export function sessoesDoParticipante(eventos, nome, ano = null) {
+  const alvo = String(nome || '').trim().toLocaleLowerCase('pt-PT');
+  const todas = [];
+  let apresentacoes = 0;
+  let moderacoes = 0;
+  let grau = '';
+  for (const e of (eventos || []).slice().sort(ordenar)) {
+    if (e.estado === 'cancelada') continue;
+    if (ano && !e.data.startsWith(`${ano}-`)) continue;
+    const orador = (e.oradores || []).find((o) => String(o?.nome || '').trim().toLocaleLowerCase('pt-PT') === alvo);
+    const mod = String(e.moderador || '').trim().toLocaleLowerCase('pt-PT') === alvo;
+    if (!orador && !mod) continue;
+    const papeis = [];
+    if (orador) {
+      papeis.push('Orador');
+      apresentacoes++;
+      if (orador.grau) grau = orador.grau;
+    }
+    if (mod) {
+      papeis.push('Moderador');
+      moderacoes++;
+    }
+    todas.push({ evento: e, papeis });
+  }
+  return { todas, apresentacoes, moderacoes, grau };
+}

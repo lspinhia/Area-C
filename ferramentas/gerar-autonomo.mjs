@@ -15,7 +15,7 @@ const semModulos = (src) =>
   src
     .replace(/^import\s[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '')
     .replace(/^export\s+(?=(const|let|function|async|class)\b)/gm, '');
-let js = ['regras.js', 'ics.js', 'app.js'].map((f) => `// --- ${f}\n${semModulos(ler(`js/${f}`))}`).join('\n');
+let js = ['regras.js', 'ics.js', 'qr.js', 'app.js'].map((f) => `// --- ${f}\n${semModulos(ler(`js/${f}`))}`).join('\n');
 if (/^\s*(import|export)\s/m.test(js)) throw new Error('Sobrou import/export no pacote.');
 
 // 2. Imagens para data URIs

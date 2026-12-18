@@ -1,11 +1,12 @@
 import {
-  TIPOS, ENFERMARIAS, AREAS, SETORES, responsavel, ESTADOS, GRAUS, iso, deIso, somarDias, pad, mapaFeriados, gerarAno, moverExterna, conflitoMesmoDia, duplicadas, registarRemovida, ordenar, urlSegura, validarDados, fundirDados, resumoAlteracoes,
+  TIPOS, ENFERMARIAS, AREAS, SETORES, responsavel, ESTADOS, GRAUS, iso, deIso, somarDias, pad, mapaFeriados, gerarAno, moverExterna, conflitoMesmoDia, duplicadas, registarRemovida, ordenar, urlSegura, validarDados, fundirDados, resumoAlteracoes, sessoesDoParticipante,
 } from './regras.js';
 import { gerarIcs, tituloEvento } from './ics.js';
+import { qrSvg } from './qr.js';
 
 // Versão da aplicação, no formato 1.<funcionalidade>.<correcção> (tem de coincidir com VERSAO em sw.js; ferramentas/validar.mjs verifica).
 // DATA_VERSAO é a data desta versão: o ano do rodapé é o dela.
-const VERSAO_APP = '1.29.1';
+const VERSAO_APP = '1.30.0';
 const DATA_VERSAO = '2026-12-18';
 
 // Ligação clicável só se for http, https ou mailto; caso contrário mostra apenas o texto.
@@ -383,9 +384,14 @@ function renderInicio() {
         </tbody></table>
       </section>
       <section class="cartao"><h3>Subscrever o calendário</h3>
-        <p>Acrescente as actividades ao Outlook, ao Google Calendar ou ao calendário do telemóvel. A subscrição actualiza-se automaticamente.</p>
-        <p><input readonly value="${esc(urlIcs())}" style="width:100%" aria-label="Endereço do calendário"></p>
-        <div class="barra">
+        <div class="qr-caixa">
+          ${qrSvg(BASE_PUBLICA, { tamanhoPx: 108, rotulo: 'Código QR para abrir a aplicação no telemóvel' })}
+          <div class="qr-caixa-info">
+            <p>Acrescente as actividades ao Outlook, ao Google Calendar ou ao telemóvel (lembrete automático de 30 min). Leia o código QR para abrir no telemóvel.</p>
+            <input readonly value="${esc(urlIcs())}" style="width:100%" aria-label="Endereço do calendário">
+          </div>
+        </div>
+        <div class="barra" style="margin:0">
           <button class="btn" data-copiar="${esc(urlIcs())}">Copiar endereço</button>
           <a class="btn" href="${esc(urlIcs().replace(/^https?:/, 'webcal:'))}">Subscrever</a>
           <button class="btn" data-ics-todas>Descarregar .ics</button>
@@ -723,7 +729,8 @@ function renderEstatisticas() {
       <div class="barra" style="margin:0">
         <label>Ano <select data-campo-vista="anoEstat">${anos().map((a) => `<option ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         <button class="btn" data-csv>Exportar para Excel (CSV)</button>
-        <button class="btn" data-pdf>Exportar lista em PDF</button>
+        <button class="btn" data-pdf-orador-escolher>Resumo por orador (PDF)</button>
+        <button class="btn" data-pdf>Exportar lista / calendário (PDF)</button>
         <button class="btn" data-imprimir>Imprimir / PDF</button>
       </div>
     </div>
@@ -746,13 +753,16 @@ function renderEstatisticas() {
     </div>`;
 }
 
-function abrirDrillDownEstat(titulo, eventos) {
+function abrirDrillDownEstat(titulo, eventos, meta = null) {
+  const btnResumo = meta?.tipo === 'orador'
+    ? `<button type="button" class="btn btn-primario" data-pdf-orador="${esc(meta.valor)}">Gerar resumo em PDF</button>`
+    : '';
   abrirDialogo(`
     <button class="btn fechar" data-fechar aria-label="Fechar">✕</button>
     <h2 id="dialogo-titulo">${esc(titulo)}</h2>
     <p style="color:var(--suave);margin-top:0">${eventos.length} sessão(ões) encontrada(s).</p>
     ${eventos.length ? `<ul class="lista">${eventos.sort(ordenar).map((e) => itemLista(e)).join('')}</ul>` : '<p class="vazio">Sem sessões.</p>'}
-    <div class="accoes"><button type="button" class="btn" data-fechar>Fechar</button></div>`);
+    <div class="accoes">${btnResumo}<button type="button" class="btn" data-fechar>Fechar</button></div>`);
 }
 
 function exportarCsv() {
@@ -783,8 +793,14 @@ function abrirPdf(tipoInicial) {
   const mesesCom = new Set(dados.eventos.filter((e) => e.data.startsWith(String(ano))).map((e) => Number(e.data.slice(5, 7)) - 1));
   abrirDialogo(`
     <button class="btn fechar" data-fechar aria-label="Fechar">✕</button>
-    <h2 id="dialogo-titulo">Exportar lista de sessões em PDF</h2>
-    <p style="color:var(--suave);margin-top:0">Escolha o ano, os meses e os tipos de sessão. Por defeito, entram todos. Na janela seguinte, escolha «Guardar como PDF» como destino.</p>
+    <h2 id="dialogo-titulo">Exportar em PDF</h2>
+    <p style="color:var(--suave);margin-top:0">Escolha o formato, o ano, os meses e os tipos de sessão. Na janela seguinte, escolha «Guardar como PDF» como destino.</p>
+    <fieldset class="pdf-grupo"><legend>Formato</legend>
+      <div class="chips">
+        <label class="chip"><input type="radio" name="pdf-formato" value="lista" checked>Lista por mês</label>
+        <label class="chip"><input type="radio" name="pdf-formato" value="calendario">Calendário mensal (para afixar)</label>
+      </div>
+    </fieldset>
     <label>Ano <select id="pdf-ano">${anos().map((a) => `<option ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
     <fieldset class="pdf-grupo"><legend>Meses</legend>
       <div class="chips" id="pdf-meses">${[...Array(12)].map((_, m) => `<label class="chip"><input type="checkbox" name="pdf-mes" value="${m}" checked>${esc(nomeMes(ano, m))}${mesesCom.has(m) ? '' : ' <small>(vazio)</small>'}</label>`).join('')}</div>
@@ -803,6 +819,34 @@ function abrirPdf(tipoInicial) {
       c.parentElement.innerHTML = `<input type="checkbox" name="pdf-mes" value="${m}" ${c.checked ? 'checked' : ''}>${esc(nomeMes(a, m))}${com.has(m) ? '' : ' <small>(vazio)</small>'}`;
     });
   });
+}
+
+function htmlCabImpressao(titulo, subtitulo) {
+  const qr = qrSvg(BASE_PUBLICA, { tamanhoPx: 64, rotulo: 'Abrir online' });
+  return `<header class="cab-imp">
+    <div class="cab-imp-esq">
+      <img src="icons/icone-192.png" alt="" width="54" height="54">
+      <div><h1>${esc(titulo)}</h1><p>Serviço de Medicina Interna · Área C · ULS Santa Maria</p><p class="fil">${esc(subtitulo)}</p></div>
+    </div>
+    ${qr ? `<div class="cab-imp-qr">${qr}<span>Ver online / Subscrever</span></div>` : ''}
+  </header>`;
+}
+
+function imprimirHtml(html) {
+  let c = $('#impressao');
+  if (!c) {
+    c = document.createElement('div');
+    c.id = 'impressao';
+    document.body.append(c);
+  }
+  c.innerHTML = html;
+  document.body.classList.add('a-imprimir');
+  const limpar = () => {
+    document.body.classList.remove('a-imprimir');
+    window.removeEventListener('afterprint', limpar);
+  };
+  window.addEventListener('afterprint', limpar);
+  setTimeout(() => window.print(), 150);
 }
 
 function construirImpressao({ ano, meses, tipos, canceladas }) {
@@ -838,31 +882,148 @@ function construirImpressao({ ano, meses, tipos, canceladas }) {
   const tiposTxt = tipos.length === TIPOS_SESSAO.length ? 'todos os tipos' : tipos.map((t) => TIPOS[t].curto).join(', ');
   const legenda = `<div class="leg-imp">${TIPOS_SESSAO.filter((t) => tipos.includes(t)).map((t) => `<span><i class="pt" style="background:${TIPOS[t].cor}"></i>${esc(TIPOS[t].nome)}</span>`).join('')}
     <span><b class="es realizada">✔</b> Realizada</span><span><b class="es planeada">○</b> Planeada</span><span><b class="es adiada">↷</b> Adiada</span><span><b class="es cancelada">✖</b> Cancelada</span><span>⚑ Feriado</span></div>`;
-  return `<header class="cab-imp"><img src="icons/icone-192.png" alt="" width="54" height="54"><div><h1>Actividades Formativas e Científicas — ${ano}</h1>
-    <p>Serviço de Medicina Interna · Área C · ULS Santa Maria</p><p class="fil">Meses: ${esc(mesesTxt)} · Tipos: ${esc(tiposTxt)} · ${evs.length} sessões · Emitido em ${esc(new Intl.DateTimeFormat('pt-PT', { dateStyle: 'long' }).format(new Date()))}</p></div></header>${legenda}${corpo || '<p class="v">Sem sessões para os critérios escolhidos.</p>'}`;
+  const sub = `Meses: ${mesesTxt} · Tipos: ${tiposTxt} · ${evs.length} sessões · Emitido em ${new Intl.DateTimeFormat('pt-PT', { dateStyle: 'long' }).format(new Date())}`;
+  return `${htmlCabImpressao(`Actividades Formativas e Científicas — ${ano}`, sub)}${legenda}${corpo || '<p class="v">Sem sessões para os critérios escolhidos.</p>'}`;
+}
+
+function construirCalendarioImpressao({ ano, meses, tipos, canceladas }) {
+  const fer = feriadosMapa();
+  const evs = dados.eventos
+    .filter((e) => e.data.startsWith(String(ano)) && tipos.includes(e.tipo) && (canceladas || !['cancelada', 'adiada'].includes(e.estado)))
+    .sort(ordenar);
+  const porDia = new Map();
+  for (const e of evs) porDia.set(e.data, [...(porDia.get(e.data) || []), e]);
+  const legenda = `<div class="leg-imp">${TIPOS_SESSAO.filter((t) => tipos.includes(t)).map((t) => `<span><i class="pt" style="background:${TIPOS[t].cor}"></i>${esc(TIPOS[t].nome)}</span>`).join('')}<span>⚑ Feriado</span></div>`;
+  const paginas = [...meses]
+    .sort((a, b) => a - b)
+    .map((m) => {
+      const primeiro = new Date(ano, m, 1, 12);
+      let dia = inicioSemana(primeiro);
+      let celulas = DIAS.map((n) => `<div class="cal-imp-dsem">${n}</div>`).join('');
+      for (let i = 0; i < 42; i++) {
+        const s = iso(dia);
+        const fora = dia.getMonth() !== m;
+        if (i === 35 && fora) break;
+        const f = fer.get(s);
+        const doDia = porDia.get(s) || [];
+        celulas += `<div class="cal-imp-dia ${fora ? 'fora' : ''} ${f && !f.facultativo ? 'feriado' : ''}">
+          <span class="cal-imp-num">${dia.getDate()}</span>
+          ${f ? `<span class="cal-imp-fer">⚑ ${esc(f.nome.replace(/ \(.*\)/, ''))}</span>` : ''}
+          ${doDia.map((e) => `<div class="cal-imp-ev ${e.estado === 'cancelada' ? 'canc' : ''}" style="--c:${cor(e)}"><b>${esc(e.inicio)} ${esc(nomeCurto(e))}${respTexto(e) ? ' · ' + esc(respTexto(e)) : ''}</b>${e.titulo ? esc(e.titulo) : ''}${oradoresTexto(e) ? `<br><small>${esc(oradoresTexto(e))}</small>` : ''}</div>`).join('')}
+        </div>`;
+        dia = somarDias(dia, 1);
+      }
+      const tituloMes = `${nomeMes(ano, m)} de ${ano}`;
+      const sub = `Calendário mensal para afixar · Emitido em ${new Intl.DateTimeFormat('pt-PT', { dateStyle: 'long' }).format(new Date())}`;
+      return `<section class="cal-imp-pagina">${htmlCabImpressao(tituloMes.charAt(0).toUpperCase() + tituloMes.slice(1), sub)}<div class="cal-imp-grelha">${celulas}</div>${legenda}</section>`;
+    })
+    .join('');
+  return paginas || '<p class="v">Sem meses seleccionados.</p>';
+}
+
+function construirResumoOrador({ nome, ano }) {
+  const { todas, apresentacoes, moderacoes, grau } = sessoesDoParticipante(dados.eventos, nome, ano || null);
+  const realizadas = todas.filter((x) => x.evento.estado === 'realizada').length;
+  const periodo = ano ? `Ano ${ano}` : 'Todos os anos';
+  const hojeTxt = new Intl.DateTimeFormat('pt-PT', { dateStyle: 'long' }).format(new Date());
+  const linhas = todas
+    .map(({ evento: e, papeis }) => `<tr style="--c:${cor(e)}">
+      <td class="d"><b>${esc(fmtDiaMes(e.data))}</b> <span>${esc(e.data.slice(0, 4))}</span></td>
+      <td class="h">${esc(e.inicio)}–${esc(e.fim)}</td>
+      <td class="t"><i class="pt" style="background:${cor(e)}"></i>${esc(TIPOS[e.tipo].curto)}</td>
+      <td>${esc(e.titulo) || '<span class="v">Tema por definir</span>'}${respTexto(e) ? `<br><small>${esc(responsavel(e)?.rotulo)}: ${esc(respTexto(e))}</small>` : ''}</td>
+      <td>${esc(papeis.join(' · '))}</td>
+      <td class="s"><span class="es ${e.estado}">${SIMB_ESTADO[e.estado] || ''}</span> ${esc(ESTADOS[e.estado])}</td>
+    </tr>`)
+    .join('');
+  return `${htmlCabImpressao('Resumo de Actividades Formativas e Científicas', `${nome}${grau ? ` · ${grau}` : ''} · ${periodo}`)}
+    <div class="resumo-kpis">
+      <div class="resumo-kpi"><b>${todas.length}</b><span>Total de participações</span></div>
+      <div class="resumo-kpi"><b>${apresentacoes}</b><span>Como orador</span></div>
+      <div class="resumo-kpi"><b>${moderacoes}</b><span>Como moderador</span></div>
+      <div class="resumo-kpi"><b>${realizadas}</b><span>Sessões realizadas</span></div>
+    </div>
+    ${todas.length ? `<table><thead><tr><th>Data</th><th>Hora</th><th>Tipo</th><th>Tema</th><th>Papel</th><th>Estado</th></tr></thead><tbody>${linhas}</tbody></table>` : '<p class="v">Sem participações registadas para este período.</p>'}
+    <div class="resumo-rodape">
+      <span>Documento gerado automaticamente a partir do registo da Área C (ULS Santa Maria). Não contém dados de doentes.</span>
+      <span>Emitido em ${esc(hojeTxt)}</span>
+    </div>`;
+}
+
+function construirCartazEvento(e) {
+  const link = linkEvento(e.id);
+  const qr = qrSvg(link, { tamanhoPx: 140, rotulo: 'Código QR para abrir esta sessão' });
+  const r = responsavel(e);
+  return `<section class="cartaz-imp" style="--c:${cor(e)}">
+    <div class="cartaz-topo">
+      <img src="icons/icone-192.png" alt="" width="56" height="56">
+      <div style="text-align:left"><strong>Serviço de Medicina Interna · Área C</strong><br><span style="color:#555;font-size:10pt">ULS Santa Maria · Actividades Formativas e Científicas</span></div>
+    </div>
+    <div class="cartaz-tipo">${esc(TIPOS[e.tipo].nome)}${r?.valor ? ` · ${esc(r.valor)}` : ''}</div>
+    <div class="cartaz-data">${esc(fmtDiaMes(e.data))}</div>
+    <p class="cartaz-hora">${esc(fmtLonga(e.data))} · ${esc(e.inicio)}–${esc(e.fim)}</p>
+    <h1 class="cartaz-titulo">${esc(e.titulo || (e.tipo === 'visita' ? 'Visita Clínica' : 'Tema por definir'))}</h1>
+    ${oradoresTexto(e) ? `<p class="cartaz-meta"><b>Orador(es):</b> ${esc(oradoresTexto(e))}</p>` : ''}
+    ${e.moderador ? `<p class="cartaz-meta"><b>Moderação:</b> ${esc(e.moderador)}</p>` : ''}
+    ${e.patrocinador ? `<p class="cartaz-meta"><b>Patrocínio:</b> ${esc(e.patrocinador)}</p>` : ''}
+    ${e.local ? `<p class="cartaz-meta"><b>Local:</b> ${esc(e.local)}</p>` : ''}
+    ${e.ligacao && urlSegura(e.ligacao) ? `<p class="cartaz-meta"><b>Ligação:</b> ${esc(e.ligacao)}</p>` : ''}
+    ${qr ? `<div class="cartaz-qr">${qr}<span>Leia o código QR para ver os detalhes e adicionar ao calendário</span></div>` : ''}
+  </section>`;
 }
 
 function gerarPdf() {
   const ano = Number($('#pdf-ano', dialogo).value);
+  const formato = dialogo.querySelector('input[name="pdf-formato"]:checked')?.value || 'lista';
   const meses = [...dialogo.querySelectorAll('input[name="pdf-mes"]:checked')].map((c) => Number(c.value));
   const tipos = [...dialogo.querySelectorAll('input[name="pdf-tipo"]:checked')].map((c) => c.value);
   if (!meses.length || !tipos.length) return avisar('Escolha pelo menos um mês e um tipo de sessão.');
   const canceladas = $('#pdf-canceladas', dialogo).checked;
   dialogo.close();
-  let c = $('#impressao');
-  if (!c) {
-    c = document.createElement('div');
-    c.id = 'impressao';
-    document.body.append(c);
-  }
-  c.innerHTML = construirImpressao({ ano, meses, tipos, canceladas });
-  document.body.classList.add('a-imprimir');
-  const limpar = () => {
-    document.body.classList.remove('a-imprimir');
-    window.removeEventListener('afterprint', limpar);
-  };
-  window.addEventListener('afterprint', limpar);
-  setTimeout(() => window.print(), 150);
+  imprimirHtml(formato === 'calendario' ? construirCalendarioImpressao({ ano, meses, tipos, canceladas }) : construirImpressao({ ano, meses, tipos, canceladas }));
+}
+
+function gerarPdfOrador(nome, ano = null) {
+  if (!nome) return avisar('Indique o nome do participante.');
+  if (dialogo.open) dialogo.close();
+  imprimirHtml(construirResumoOrador({ nome, ano: ano ? Number(ano) : null }));
+}
+
+function abrirResumoOradorDialogo() {
+  const nomes = unicosOrdenados(dados.eventos.flatMap((e) => [...(e.oradores || []).map((o) => o.nome), e.moderador]));
+  const ano = vista.anoEstat || anoPorDefeito();
+  abrirDialogo(`
+    <button class="btn fechar" data-fechar aria-label="Fechar">✕</button>
+    <h2 id="dialogo-titulo">Resumo de actividades por orador (PDF)</h2>
+    <p style="color:var(--suave);margin-top:0">Gera um resumo formal em PDF com todas as sessões apresentadas ou moderadas (útil para CV ou avaliação de internato).</p>
+    ${nomes.length ? `
+      <form class="formulario" data-form-resumo-orador>
+        <label class="largo">Orador / moderador<input name="nome" list="dl-participantes" placeholder="Escolha ou escreva o nome" required></label>
+        <label>Período<select name="ano"><option value="">Todos os anos</option>${anos().map((a) => `<option value="${a}" ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+        <div class="accoes largo"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn btn-primario">Gerar PDF</button></div>
+      </form>
+      ${htmlDatalist('dl-participantes', nomes)}
+    ` : '<p class="vazio">Ainda não há oradores ou moderadores registados nos dados.</p><div class="accoes"><button type="button" class="btn" data-fechar>Fechar</button></div>'}`);
+}
+
+function abrirQrEvento(id) {
+  const e = dados.eventos.find((x) => x.id === id);
+  if (!e) return;
+  const link = linkEvento(id);
+  const qr = qrSvg(link, { tamanhoPx: 196, rotulo: `Código QR para ${tituloEvento(e)}` });
+  abrirDialogo(`
+    <button class="btn fechar" data-fechar aria-label="Fechar">✕</button>
+    <h2 id="dialogo-titulo">QR e cartaz da sessão</h2>
+    <p style="margin:0;color:var(--suave)">${esc(fmtDiaMes(e.data))} · ${esc(tituloEvento(e))}</p>
+    <div class="qr-modal">
+      ${qr || '<p class="vazio">Endereço demasiado longo para código QR.</p>'}
+      <code style="font-size:.78rem">${esc(link)}</code>
+    </div>
+    <div class="accoes">
+      <button type="button" class="btn" data-copiar-ev="${esc(id)}">Copiar ligação</button>
+      <button type="button" class="btn btn-primario" data-cartaz-ev="${esc(id)}">Imprimir cartaz (PDF)</button>
+      <button type="button" class="btn" data-ev="${esc(id)}">Voltar</button>
+    </div>`);
 }
 
 // --- Separador: Edição -----------------------------------------------------------------
@@ -1036,6 +1197,7 @@ function mostrarDetalhe(id) {
     ${edicao ? `<div class="estado-rapido" role="group" aria-label="Alterar estado rapidamente"><span>Estado:</span>${Object.entries(ESTADOS).map(([k, v]) => `<button type="button" class="btn" data-estado-rapido="${k}" data-ev-id="${esc(e.id)}" aria-pressed="${e.estado === k}">${v}</button>`).join('')}</div>` : ''}
     <div class="accoes">
       <button class="btn" data-anuncio="${esc(e.id)}">Copiar anúncio</button>
+      <button class="btn" data-qr-ev="${esc(e.id)}">QR / Cartaz</button>
       <button class="btn" data-copiar-ev="${esc(e.id)}">Copiar ligação</button>
       <button class="btn" data-ics-um="${esc(e.id)}">Adicionar ao calendário</button>
       ${edicao ? `<button class="btn btn-perigo" data-eliminar="${esc(e.id)}">Eliminar</button><button class="btn" data-duplicar="${esc(e.id)}">Duplicar</button><button class="btn btn-primario" data-editar="${esc(e.id)}">Editar</button>` : ''}
@@ -1371,7 +1533,16 @@ document.addEventListener('click', async (ev) => {
     else if (d.estatFiltro === 'area') evs = doAno.filter((e) => e.tipo === 'mensal' && (respTexto(e) || 'Por indicar') === val);
     else if (d.estatFiltro === 'caml') evs = doAno.filter((e) => e.tipo === 'caml' && (respTexto(e) || 'Por indicar') === val);
     else if (d.estatFiltro === 'visita') evs = doAno.filter((e) => e.tipo === 'visita' && e.enfermaria === val && e.estado === 'realizada');
-    return abrirDrillDownEstat(`${val} (${ano})`, evs);
+    return abrirDrillDownEstat(`${val} (${ano})`, evs, { tipo: d.estatFiltro, valor: val });
+  }
+  if ('pdfOradorEscolher' in d) return abrirResumoOradorDialogo();
+  if (d.pdfOrador) return gerarPdfOrador(d.pdfOrador, vista.anoEstat);
+  if (d.qrEv) return abrirQrEvento(d.qrEv);
+  if (d.cartazEv) {
+    const e = dados.eventos.find((x) => x.id === d.cartazEv);
+    if (!e) return;
+    if (dialogo.open) dialogo.close();
+    return imprimirHtml(construirCartazEvento(e));
   }
   if (d.ev) {
     if (dialogo.open) dialogo.close();
@@ -1576,6 +1747,7 @@ document.addEventListener('submit', async (ev) => {
   const f = ev.target;
   ev.preventDefault();
   if ('formEvento' in f.dataset) return gravarFormulario(f);
+  if ('formResumoOrador' in f.dataset) return gerarPdfOrador(f.nome.value.trim(), f.ano.value || null);
   if ('formPausa' in f.dataset) {
     if (f.fim.value < f.inicio.value) return avisar('O fim deve ser posterior ao início.');
     (dados.configuracao.pausas ||= []).push({ inicio: f.inicio.value, fim: f.fim.value, nome: f.nome.value.trim() });

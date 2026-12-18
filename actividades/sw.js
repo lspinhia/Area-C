@@ -1,10 +1,10 @@
 // Service worker: funcionamento sem rede. Ficheiros estáticos em cache primeiro
 // (com actualização em segundo plano); dados e calendários: rede primeiro.
 // O domínio lspinhia.github.io é partilhado com outras aplicações: só se mexe nas caches «actividades-…».
-const VERSAO = '1.29.1';
+const VERSAO = '1.30.0';
 const CACHE = `actividades-${VERSAO}`;
 const BASE = [
-  './', 'index.html', 'css/estilos.css', 'js/app.js', 'js/regras.js', 'js/ics.js',
+  './', 'index.html', 'css/estilos.css', 'js/app.js', 'js/regras.js', 'js/ics.js', 'js/qr.js',
   'manifest.webmanifest', 'icons/favicon.ico', 'icons/icone-192.png', 'icons/icone-512.png', 'icons/icone-180.png',
   'img/area-cool-banner.webp', 'img/area-cool-1x1.webp',
   'data/actividades.json',

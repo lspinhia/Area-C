@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { feriados, gerarAno, moverExterna, conflitoMesmoDia, duplicadas, idLivre, registarRemovida, pascoa, iso, urlSegura, validarDados, fundirDados } from '../actividades/js/regras.js';
+import { feriados, gerarAno, moverExterna, conflitoMesmoDia, duplicadas, idLivre, registarRemovida, pascoa, iso, urlSegura, validarDados, fundirDados, resumoAlteracoes } from '../actividades/js/regras.js';
+import { gerarIcs } from '../actividades/js/ics.js';
 
 const dados = JSON.parse(readFileSync(new URL('../actividades/data/actividades.json', import.meta.url), 'utf8'));
 
@@ -140,4 +141,29 @@ test('sessões do mesmo tipo no mesmo dia: detecção e excepções', () => {
   assert.equal(conflitoMesmoDia(dados.eventos, { ...clin, id: 'x4', tipo: 'externa', estado: 'cancelada' }), undefined);
   // Tipos diferentes no mesmo dia são permitidos
   assert.equal(conflitoMesmoDia(dados.eventos, { ...clin, id: 'x2', tipo: 'caml' }), undefined);
+});
+
+test('resumoAlteracoes detecta novas, alteradas, eliminadas e configuração', () => {
+  const base = structuredClone(dados);
+  const actual = structuredClone(dados);
+  actual.eventos[0].titulo = 'Tema actualizado';
+  const removida = actual.eventos.pop();
+  const nova = { ...base.eventos[0], id: 'visita-nova-teste', tipo: 'visita', enfermaria: 'Medicina 1-D' };
+  actual.eventos.push(nova);
+  actual.configuracao.pausas = [{ inicio: '2027-08-01', fim: '2027-08-15', nome: 'Verão' }];
+  const r = resumoAlteracoes(base, actual);
+  assert.deepEqual(r.adicionadas.map((e) => e.id), ['visita-nova-teste']);
+  assert.deepEqual(r.alteradas.map((e) => e.id), [base.eventos[0].id]);
+  assert.deepEqual(r.eliminadas.map((e) => e.id), [removida.id]);
+  assert.equal(r.configAlterada, true);
+  assert.equal(resumoAlteracoes(base, base).configAlterada, false);
+});
+
+test('gerarIcs inclui lembrete VALARM apenas em sessões activas', () => {
+  const activa = { ...dados.eventos[0], id: 'teste-activa', estado: 'planeada', titulo: 'Insuficiência cardíaca' };
+  const cancelada = { ...dados.eventos[0], id: 'teste-cancelada', estado: 'cancelada', titulo: 'Cancelada' };
+  const ics = gerarIcs([activa, cancelada]);
+  assert.equal((ics.match(/BEGIN:VALARM/g) || []).length, 1);
+  assert.ok(ics.includes('TRIGGER:-PT30M'));
+  assert.ok(ics.includes('END:VALARM'));
 });

@@ -29,6 +29,7 @@
       </div>
     </div>
     <div class="topo-accoes">
+      <button id="btn-pesquisa" class="btn btn-claro" data-abrir-pesquisa aria-label="Pesquisar (Ctrl+K ou /)" title="Pesquisar (Ctrl+K ou /)">&#128269;&#xFE0E; <span class="ocultar-movel">Pesquisar</span><kbd class="ocultar-movel">/</kbd></button>
       <button id="btn-instalar" class="btn btn-claro" hidden>Instalar</button>
     </div>
   </header>
@@ -47,10 +48,19 @@
   </nav>
 
   <div id="faixa-rascunho" class="faixa" hidden></div>
+  <div id="faixa-update" class="faixa faixa-update" hidden></div>
 
   <main id="conteudo" tabindex="-1">
     <p class="carregar">A carregar…</p>
   </main>
+
+  <nav class="nav-movel" aria-label="Navegação rápida">
+    <a href="#inicio" data-sep="inicio"><span aria-hidden="true">&#8962;</span>Início</a>
+    <a href="#calendario" data-sep="calendario"><span aria-hidden="true">&#128197;&#xFE0E;</span>Calendário</a>
+    <a href="#clinica" data-sep="clinica"><span aria-hidden="true">&#9679;</span>Sessões</a>
+    <a href="#estatisticas" data-sep="estatisticas"><span aria-hidden="true">&#9636;</span>Estatísticas</a>
+    <a href="#definicoes" data-sep="definicoes"><span aria-hidden="true">&#9881;&#xFE0E;</span>Definições</a>
+  </nav>
 
   <footer class="rodape">
     <span id="rodape-copyright"></span>

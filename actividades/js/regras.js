@@ -440,3 +440,25 @@ export function fundirDados(base, meu, deles) {
   }
   return { dados: { ...deles, configuracao, eventos: [...resultado.values()].sort(ordenar), actualizado: new Date().toISOString() }, conflitos };
 }
+
+// Compara a versão base com o rascunho actual e devolve { adicionadas, alteradas, eliminadas, configAlterada }.
+export function resumoAlteracoes(base, actual) {
+  const porId = (l) => new Map((l || []).map((e) => [e.id, e]));
+  const b = porId(base?.eventos);
+  const a = porId(actual?.eventos);
+  const adicionadas = [];
+  const alteradas = [];
+  const eliminadas = [];
+  for (const [id, ev] of a) {
+    if (!b.has(id)) adicionadas.push(ev);
+    else if (JSON.stringify(b.get(id)) !== JSON.stringify(ev)) alteradas.push(ev);
+  }
+  for (const [id, ev] of b) {
+    if (!a.has(id)) eliminadas.push(ev);
+  }
+  adicionadas.sort(ordenar);
+  alteradas.sort(ordenar);
+  eliminadas.sort(ordenar);
+  const configAlterada = JSON.stringify(base?.configuracao) !== JSON.stringify(actual?.configuracao);
+  return { adicionadas, alteradas, eliminadas, configAlterada };
+}

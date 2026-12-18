@@ -5,7 +5,7 @@ import { gerarIcs, tituloEvento } from './ics.js';
 
 // Versão da aplicação, no formato 1.<funcionalidade>.<correcção> (tem de coincidir com VERSAO em sw.js; ferramentas/validar.mjs verifica).
 // DATA_VERSAO é a data desta versão: o ano do rodapé é o dela.
-const VERSAO_APP = '1.29.0';
+const VERSAO_APP = '1.29.1';
 const DATA_VERSAO = '2026-12-18';
 
 // Ligação clicável só se for http, https ou mailto; caso contrário mostra apenas o texto.
@@ -53,6 +53,11 @@ const fmt = (s, o) => new Intl.DateTimeFormat('pt-PT', o).format(deIso(s));
 const fmtCurta = (s) => fmt(s, { weekday: 'short', day: 'numeric', month: 'short' });
 const fmtLonga = (s) => fmt(s, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const fmtMes = (d) => new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric' }).format(d);
+const MESES_CURTOS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const fmtDiaMes = (s) => {
+  const d = deIso(s);
+  return `${pad(d.getDate())}/${MESES_CURTOS[d.getMonth()]}`;
+};
 const DIAS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
 function avisar(texto) {
@@ -321,18 +326,24 @@ function renderInicio() {
   const al = alertas();
   const destaqueHtml = proximaSessao
     ? `<section class="destaque-prox" style="--c:${cor(proximaSessao)}">
-        <div class="destaque-prox-topo">
-          <span class="contagem">${esc(textoContagemDias(proximaSessao.data))}</span>
-          <span class="detalhe-tipo" style="--c:${cor(proximaSessao)}"><i class="ponto" style="--c:${cor(proximaSessao)}"></i>${esc(TIPOS[proximaSessao.tipo].nome)}</span>
-          ${responsavel(proximaSessao)?.valor ? `<span class="etiqueta area" style="${estiloResp(proximaSessao)}">${esc(responsavel(proximaSessao).valor)}</span>` : ''}
+        <div class="destaque-data" aria-label="${esc(fmtLonga(proximaSessao.data))}, ${esc(proximaSessao.inicio)}">
+          <b>${esc(fmtDiaMes(proximaSessao.data))}</b>
+          <small>${esc(fmt(proximaSessao.data, { weekday: 'short' }).replace('.', ''))} · ${esc(proximaSessao.inicio)}</small>
         </div>
-        <h2>${esc(proximaSessao.titulo || (proximaSessao.tipo === 'visita' ? 'Visita clínica' : 'Tema por definir'))}</h2>
-        <p class="meta cap">${esc(fmtLonga(proximaSessao.data))}, ${esc(proximaSessao.inicio)}–${esc(proximaSessao.fim)}${oradoresTexto(proximaSessao) ? ' · ' + esc(oradoresTexto(proximaSessao)) : ''}${proximaSessao.local ? ' · ' + esc(proximaSessao.local) : ''}</p>
-        <div class="barra">
-          ${proximaSessao.ligacao && urlSegura(proximaSessao.ligacao) ? `<a class="btn btn-primario" href="${esc(proximaSessao.ligacao)}" target="_blank" rel="noopener noreferrer">Entrar na videoconferência</a>` : `<button class="btn btn-primario" data-ev="${esc(proximaSessao.id)}">Ver detalhes</button>`}
-          <button class="btn" data-anuncio="${esc(proximaSessao.id)}">Copiar anúncio</button>
-          <button class="btn" data-ics-um="${esc(proximaSessao.id)}">Adicionar ao calendário</button>
-          ${proximaSessao.ligacao && urlSegura(proximaSessao.ligacao) ? `<button class="btn" data-ev="${esc(proximaSessao.id)}">Detalhes</button>` : ''}
+        <div class="destaque-corpo">
+          <div class="destaque-prox-topo">
+            <span class="contagem">${esc(textoContagemDias(proximaSessao.data))}</span>
+            <span class="detalhe-tipo" style="--c:${cor(proximaSessao)}"><i class="ponto" style="--c:${cor(proximaSessao)}"></i>${esc(TIPOS[proximaSessao.tipo].nome)}</span>
+            ${responsavel(proximaSessao)?.valor ? `<span class="etiqueta area" style="${estiloResp(proximaSessao)}">${esc(responsavel(proximaSessao).valor)}</span>` : ''}
+          </div>
+          <h2>${esc(proximaSessao.titulo || (proximaSessao.tipo === 'visita' ? 'Visita clínica' : 'Tema por definir'))}</h2>
+          <p class="meta cap">${esc(fmtLonga(proximaSessao.data))}, ${esc(proximaSessao.inicio)}–${esc(proximaSessao.fim)}${oradoresTexto(proximaSessao) ? ' · ' + esc(oradoresTexto(proximaSessao)) : ''}${proximaSessao.local ? ' · ' + esc(proximaSessao.local) : ''}</p>
+          <div class="barra">
+            ${proximaSessao.ligacao && urlSegura(proximaSessao.ligacao) ? `<a class="btn btn-primario" href="${esc(proximaSessao.ligacao)}" target="_blank" rel="noopener noreferrer">Entrar na videoconferência</a>` : `<button class="btn btn-primario" data-ev="${esc(proximaSessao.id)}">Ver detalhes</button>`}
+            <button class="btn" data-anuncio="${esc(proximaSessao.id)}">Copiar anúncio</button>
+            <button class="btn" data-ics-um="${esc(proximaSessao.id)}">Adicionar ao calendário</button>
+            ${proximaSessao.ligacao && urlSegura(proximaSessao.ligacao) ? `<button class="btn" data-ev="${esc(proximaSessao.id)}">Detalhes</button>` : ''}
+          </div>
         </div>
       </section>`
     : '';

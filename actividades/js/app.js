@@ -1,12 +1,12 @@
 import {
-  TIPOS, ENFERMARIAS, AREAS, SETORES, responsavel, ESTADOS, GRAUS, iso, deIso, somarDias, pad, mapaFeriados, gerarAno, moverExterna, conflitoMesmoDia, duplicadas, registarRemovida, ordenar, urlSegura, validarDados, fundirDados,
+  TIPOS, ENFERMARIAS, AREAS, SETORES, responsavel, ESTADOS, GRAUS, iso, deIso, somarDias, pad, mapaFeriados, gerarAno, moverExterna, conflitoMesmoDia, duplicadas, registarRemovida, ordenar, urlSegura, validarDados, fundirDados, resumoAlteracoes,
 } from './regras.js';
 import { gerarIcs, tituloEvento } from './ics.js';
 
 // Versão da aplicação, no formato 1.<funcionalidade>.<correcção> (tem de coincidir com VERSAO em sw.js; ferramentas/validar.mjs verifica).
 // DATA_VERSAO é a data desta versão: o ano do rodapé é o dela.
-const VERSAO_APP = '1.28.0';
-const DATA_VERSAO = '2026-12-13';
+const VERSAO_APP = '1.29.0';
+const DATA_VERSAO = '2026-12-18';
 
 // Ligação clicável só se for http, https ou mailto; caso contrário mostra apenas o texto.
 const ligacaoSegura = (url, texto) => (urlSegura(url) ? `<a href="${esc(String(url).trim())}" target="_blank" rel="noopener noreferrer">${esc(texto)}</a>` : esc(texto));
@@ -16,22 +16,27 @@ const CHAVE_RASCUNHO = 'actividades-rascunho';
 const CHAVE_EDICAO = 'actividades-modo-edicao';
 const CHAVE_BASE = 'actividades-rascunho-base'; // versão publicada em que o rascunho começou
 const CHAVE_GITHUB = 'actividades-github';
+const CHAVE_MEU_SECTOR = 'actividades-meu-sector';
+const CHAVE_UPDATE_IGNORADA = 'actividades-update-ignorada';
 const TIPOS_SESSAO = ['clinica', 'externa', 'mensal', 'caml', 'visita'];
 const SEPARADORES = ['inicio', 'calendario', ...TIPOS_SESSAO, 'estatisticas', 'edicao', 'definicoes'];
 
 let dados = null; // dados em uso (publicados ou rascunho local)
 let publicados = null; // cópia publicada no servidor
 let edicao = localStorage.getItem(CHAVE_EDICAO) === '1';
+let meuSector = (() => { try { return localStorage.getItem(CHAVE_MEU_SECTOR) || ''; } catch { return ''; } })();
+const pilhaDesfazer = []; // até 10 cópias para desfazer edições locais
 const vista = {
   sep: 'inicio',
   calModo: window.innerWidth < 700 ? 'semana' : 'mes',
   calData: new Date(),
+  calResp: '', // filtro por sector/área no calendário global
+  diaSel: '', // dia seleccionado no calendário móvel
   filtros: new Set(TIPOS_SESSAO),
   resp: new Set(), // filtro por sector/área (vazio = todos)
   ano: null,
   estado: '',
   pesquisa: '',
-  enfermaria: '',
   anoEstat: null,
   sub: '', // sub-separador das definições ('' = geral, 'acerca')
 };
@@ -120,7 +125,11 @@ function haRascunho() {
   return !!localStorage.getItem(CHAVE_RASCUNHO);
 }
 
-function guardar(novosEventos, mensagem) {
+function guardar(novosEventos, mensagem, registarUndo = true) {
+  if (registarUndo && dados) {
+    pilhaDesfazer.push(structuredClone(dados));
+    if (pilhaDesfazer.length > 10) pilhaDesfazer.shift();
+  }
   if (novosEventos) dados.eventos = novosEventos.sort(ordenar);
   dados.actualizado = new Date().toISOString();
   cacheFeriados = null;
@@ -135,10 +144,23 @@ function guardar(novosEventos, mensagem) {
   if (mensagem) avisar(mensagem);
 }
 
+function desfazerUltima() {
+  if (!pilhaDesfazer.length) return;
+  dados = pilhaDesfazer.pop();
+  cacheFeriados = null;
+  try {
+    localStorage.setItem(CHAVE_RASCUNHO, JSON.stringify(dados));
+  } catch { /* ignora */ }
+  actualizarFaixa();
+  render();
+  avisar('Última alteração anulada.');
+}
+
 function actualizarFaixa() {
   const f = $('#faixa-rascunho');
   f.hidden = !(edicao && haRascunho());
-  f.innerHTML = 'Modo de edição: há alterações guardadas neste dispositivo que ainda não foram publicadas. <a href="#edicao">Publicar ou exportar</a>';
+  const btnUndo = pilhaDesfazer.length ? ' <button type="button" class="btn" data-desfazer>↶ Anular última</button>' : '';
+  f.innerHTML = `Modo de edição: há alterações guardadas neste dispositivo que ainda não foram publicadas. <a href="#edicao">Publicar ou exportar</a>${btnUndo}`;
 }
 
 // --- Utilitários de apresentação -------------------------------------------------
@@ -151,6 +173,37 @@ const estiloResp = (e) => (responsavel(e)?.cor ? `--rc:${responsavel(e).cor}` : 
 const linhaResp = (e) => (respTexto(e) ? `<span class="resp" style="${estiloResp(e)}">${esc(respTexto(e))}</span>` : '');
 const cor = (e) => TIPOS[e.tipo]?.cor || '#666';
 const etiquetaEstado = (e) => `<span class="etiqueta ${e.estado}">${esc(ESTADOS[e.estado] || e.estado)}</span>`;
+const eDoMeuSector = (e) => {
+  if (!meuSector) return false;
+  const r = responsavel(e);
+  return r?.valor === meuSector || r?.bruto === meuSector;
+};
+const textoContagemDias = (dataIso) => {
+  const diff = Math.round((deIso(dataIso) - deIso(hojeIso())) / 86400000);
+  if (diff === 0) return 'Hoje';
+  if (diff === 1) return 'Amanhã';
+  if (diff > 1) return `Em ${diff} dias`;
+  return `Há ${Math.abs(diff)} dia(s)`;
+};
+function formatarAnuncio(e) {
+  const linhas = [
+    `*${TIPOS[e.tipo]?.nome || e.tipo}*`,
+    e.titulo ? `Tema: ${e.titulo}` : null,
+    `Data: ${fmtLonga(e.data)}, ${e.inicio}–${e.fim}`,
+    responsavel(e)?.valor ? `${responsavel(e).rotulo}: ${responsavel(e).valor}` : null,
+    oradoresTexto(e) ? `Orador(es): ${oradoresTexto(e)}` : null,
+    e.moderador ? `Moderação: ${e.moderador}` : null,
+    e.patrocinador ? `Patrocínio: ${e.patrocinador}` : null,
+    e.local ? `Local: ${e.local}` : null,
+    e.ligacao && urlSegura(e.ligacao) ? `Ligação: ${e.ligacao}` : null,
+    `Mais informação: ${BASE_PUBLICA}#ev/${e.id}`,
+  ];
+  return linhas.filter(Boolean).join('\n');
+}
+const linkEvento = (id) => {
+  const base = window.__DADOS_EMBUTIDOS__ || !/^https?:$/.test(location.protocol) ? BASE_PUBLICA : `${location.origin}${location.pathname}`;
+  return `${base}#ev/${encodeURIComponent(id)}`;
+};
 
 function itemLista(e, mostrarData = true) {
   const sub =
@@ -248,6 +301,11 @@ function contagem(evs) {
 function renderInicio() {
   const hoje = hojeIso();
   const fim = iso(somarDias(new Date(), 7));
+  const fim60 = iso(somarDias(new Date(), 60));
+  const proximaSessao = dados.eventos.find((e) => e.data >= hoje && e.estado !== 'cancelada');
+  const proximaMeuSector = meuSector
+    ? dados.eventos.find((e) => e.data >= hoje && e.estado !== 'cancelada' && eDoMeuSector(e))
+    : null;
   let proximas = dados.eventos.filter((e) => e.data >= hoje && e.data <= fim);
   let tituloProx = 'Próximos 7 dias';
   if (!proximas.length) {
@@ -257,17 +315,46 @@ function renderInicio() {
   const ano = anoPorDefeito();
   const doAno = dados.eventos.filter((e) => e.data.startsWith(String(ano)));
   const c = contagem(doAno);
+  const prox60 = dados.eventos.filter((e) => e.data >= hoje && e.data <= fim60 && e.estado !== 'cancelada' && e.tipo !== 'visita');
+  const prontas60 = prox60.filter((e) => e.titulo && (e.oradores || []).length).length;
+  const pctProntas = prox60.length ? Math.round((100 * prontas60) / prox60.length) : null;
   const al = alertas();
+  const destaqueHtml = proximaSessao
+    ? `<section class="destaque-prox" style="--c:${cor(proximaSessao)}">
+        <div class="destaque-prox-topo">
+          <span class="contagem">${esc(textoContagemDias(proximaSessao.data))}</span>
+          <span class="detalhe-tipo" style="--c:${cor(proximaSessao)}"><i class="ponto" style="--c:${cor(proximaSessao)}"></i>${esc(TIPOS[proximaSessao.tipo].nome)}</span>
+          ${responsavel(proximaSessao)?.valor ? `<span class="etiqueta area" style="${estiloResp(proximaSessao)}">${esc(responsavel(proximaSessao).valor)}</span>` : ''}
+        </div>
+        <h2>${esc(proximaSessao.titulo || (proximaSessao.tipo === 'visita' ? 'Visita clínica' : 'Tema por definir'))}</h2>
+        <p class="meta cap">${esc(fmtLonga(proximaSessao.data))}, ${esc(proximaSessao.inicio)}–${esc(proximaSessao.fim)}${oradoresTexto(proximaSessao) ? ' · ' + esc(oradoresTexto(proximaSessao)) : ''}${proximaSessao.local ? ' · ' + esc(proximaSessao.local) : ''}</p>
+        <div class="barra">
+          ${proximaSessao.ligacao && urlSegura(proximaSessao.ligacao) ? `<a class="btn btn-primario" href="${esc(proximaSessao.ligacao)}" target="_blank" rel="noopener noreferrer">Entrar na videoconferência</a>` : `<button class="btn btn-primario" data-ev="${esc(proximaSessao.id)}">Ver detalhes</button>`}
+          <button class="btn" data-anuncio="${esc(proximaSessao.id)}">Copiar anúncio</button>
+          <button class="btn" data-ics-um="${esc(proximaSessao.id)}">Adicionar ao calendário</button>
+          ${proximaSessao.ligacao && urlSegura(proximaSessao.ligacao) ? `<button class="btn" data-ev="${esc(proximaSessao.id)}">Detalhes</button>` : ''}
+        </div>
+      </section>`
+    : '';
+  const meuSectorHtml = meuSector
+    ? `<div class="meu-sector-faixa">
+        <span><b>O meu sector (${esc(meuSector)}):</b> ${proximaMeuSector ? `próxima sessão em <span class="cap">${esc(fmtLonga(proximaMeuSector.data))}</span> (${esc(TIPOS[proximaMeuSector.tipo].curto)}${proximaMeuSector.titulo ? ' — ' + esc(proximaMeuSector.titulo) : ''}).` : 'sem próximas sessões agendadas.'}</span>
+        ${proximaMeuSector ? `<button class="btn" data-ev="${esc(proximaMeuSector.id)}">Ver sessão</button>` : '<a class="btn" href="#definicoes">Alterar</a>'}
+      </div>`
+    : '';
   main.innerHTML = `
     <picture class="hero">
       <source media="(max-width: 700px)" srcset="img/area-cool-1x1.webp">
       <img src="img/area-cool-banner.webp" alt="Área Cool — Serviço de Medicina Interna, Área C" width="1800" height="641" fetchpriority="high">
     </picture>
+    ${destaqueHtml}
+    ${meuSectorHtml}
     <div class="indicadores">
       <div class="indicador"><b>${c.total - c.cancelada}</b><span>Actividades previstas em ${ano}</span></div>
       <div class="indicador"><b>${c.realizada}</b><span>Realizadas</span></div>
       <div class="indicador"><b>${c.cancelada + c.adiada}</b><span>Canceladas ou adiadas</span></div>
-      <div class="indicador"><b>${c.taxa === null ? '—' : c.taxa + '%'}</b><span>Taxa de realização</span></div>
+      <div class="indicador"><b>${c.taxa === null ? '—' : c.taxa + '%'}</b><span>Taxa de realização</span>${c.taxa !== null ? `<div class="progresso" aria-hidden="true"><div class="progresso-barra" style="width:${c.taxa}%"></div></div>` : ''}</div>
+      <div class="indicador"><b>${prox60.length ? `${prontas60}/${prox60.length}` : '—'}</b><span>Preparadas (próx. 60 dias)</span>${pctProntas !== null ? `<div class="progresso" aria-hidden="true"><div class="progresso-barra" style="width:${pctProntas}%"></div></div>` : ''}</div>
     </div>
     <div class="grelha">
       <section class="cartao"><h3>${tituloProx}</h3>
@@ -305,11 +392,17 @@ function inicioSemana(d) {
 }
 
 function eventosFiltrados() {
-  return dados.eventos.filter((e) => vista.filtros.has(e.tipo));
+  return dados.eventos.filter((e) => {
+    if (!vista.filtros.has(e.tipo)) return false;
+    if (!vista.calResp) return true;
+    const r = responsavel(e);
+    return r?.valor === vista.calResp || r?.bruto === vista.calResp;
+  });
 }
 
 function renderCalendario() {
   const movel = window.innerWidth < 700;
+  const mesValor = `${vista.calData.getFullYear()}-${pad(vista.calData.getMonth() + 1)}`;
   const titulo =
     vista.calModo === 'mes'
       ? fmtMes(vista.calData)
@@ -321,12 +414,14 @@ function renderCalendario() {
   const chips = TIPOS_SESSAO.map(
     (t) => `<label class="chip"><input type="checkbox" data-filtro="${t}" ${vista.filtros.has(t) ? 'checked' : ''}><i class="ponto" style="--c:${TIPOS[t].cor}"></i>${esc(TIPOS[t].curto)}</label>`,
   ).join('');
+  const opcoesResp = ['', '1-D', '2-A', '2-C', 'UCIMI', 'Coordenação', 'Área C'];
   main.innerHTML = `
     <div class="barra">
       <button class="btn" data-nav="-1" aria-label="Anterior">◀</button>
       <button class="btn" data-nav="0">Hoje</button>
       <button class="btn" data-nav="1" aria-label="Seguinte">▶</button>
       <h2 class="cap" style="margin:0 8px">${esc(titulo)}</h2>
+      <input type="month" value="${mesValor}" data-mes-salto aria-label="Ir para o mês" title="Ir para o mês">
       <span class="espaco"></span>
       <button class="btn" data-modo="semana" aria-pressed="${vista.calModo === 'semana'}">Semana</button>
       <button class="btn" data-modo="mes" aria-pressed="${vista.calModo === 'mes'}">Mês</button>
@@ -334,7 +429,12 @@ function renderCalendario() {
       <button class="btn" data-pdf>Exportar PDF</button>
       ${edicao ? '<button class="btn btn-primario" data-novo>+ Nova</button>' : ''}
     </div>
-    <div class="barra">${chips}</div>
+    <div class="barra">
+      ${chips}
+      <span class="espaco"></span>
+      ${meuSector ? `<button class="btn" data-cal-meu-sector aria-pressed="${vista.calResp === meuSector}">Só ${esc(meuSector)}</button>` : ''}
+      <label class="ocultar-movel">Sector/Área <select data-campo-vista="calResp">${opcoesResp.map((v) => `<option value="${v}" ${vista.calResp === v ? 'selected' : ''}>${v || 'Todos'}</option>`).join('')}</select></label>
+    </div>
     ${vista.calModo === 'mes' ? vistaMes(movel) : movel ? vistaAgenda() : vistaSemana()}
   `;
 }
@@ -354,10 +454,12 @@ function vistaMes(movel) {
     const fora = dia.getMonth() !== d.getMonth();
     if (i === 35 && fora) break;
     const f = fer.get(s);
-    html += `<div class="dia ${fora ? 'fora' : ''} ${f && !f.facultativo ? 'feriado' : ''} ${s === hoje ? 'hoje' : ''}" ${movel ? `data-dia="${s}" tabindex="0" role="button" aria-label="${esc(fmtLonga(s))}"` : ''}>
-      <span class="num-dia">${dia.getDate()}</span>
+    const sel = movel && vista.diaSel === s ? 'seleccionado' : '';
+    const btnAdd = !movel && edicao ? `<button type="button" class="btn-dia-novo" data-novo data-data="${s}" aria-label="Nova actividade em ${esc(fmtLonga(s))}" title="Nova actividade neste dia">+</button>` : '';
+    html += `<div class="dia ${fora ? 'fora' : ''} ${f && !f.facultativo ? 'feriado' : ''} ${s === hoje ? 'hoje' : ''} ${sel}" ${movel ? `data-dia="${s}" tabindex="0" role="button" aria-label="${esc(fmtLonga(s))}"` : ''}>
+      <div class="dia-topo"><span class="num-dia">${dia.getDate()}</span>${btnAdd}</div>
       ${f ? `<span class="nome-feriado">${esc(f.nome.replace(/ \(.*\)/, ''))}</span>` : ''}
-      ${(porDia.get(s) || []).map((e) => `<button class="evento-chip ${e.estado === 'cancelada' ? 'cancelado' : ''}" style="--c:${cor(e)}" data-ev="${esc(e.id)}" title="${esc(tituloEvento(e))}">${esc(e.inicio)} ${esc(nomeCurto(e))}${linhaResp(e)}</button>`).join('')}
+      ${(porDia.get(s) || []).map((e) => `<button class="evento-chip ${e.estado === 'cancelada' ? 'cancelado' : ''} ${eDoMeuSector(e) ? 'meu-sector-destaque' : ''}" style="--c:${cor(e)}" data-ev="${esc(e.id)}" title="${esc(tituloEvento(e))}">${esc(e.inicio)} ${esc(nomeCurto(e))}${linhaResp(e)}</button>`).join('')}
     </div>`;
     dia = somarDias(dia, 1);
   }
@@ -425,11 +527,19 @@ function vistaSemana() {
     }
     const n = Math.max(1, colunas.length);
     html += `<div class="coluna ${f && !f.facultativo ? 'feriado' : ''}" style="height:${(hFim - hIni) * ALT}px">`;
+    if (s === hoje) {
+      const agora = new Date();
+      const minAgora = agora.getHours() * 60 + agora.getMinutes();
+      if (minAgora >= hIni * 60 && minAgora <= hFim * 60) {
+        const topAgora = ((minAgora - hIni * 60) / 60) * ALT;
+        html += `<div class="agora-linha" style="top:${topAgora}px" aria-hidden="true"></div>`;
+      }
+    }
     for (const e of doDia) {
       const top = ((minutos(e.inicio) - hIni * 60) / 60) * ALT;
       const alt = Math.max(22, ((minutos(e.fim) - minutos(e.inicio)) / 60) * ALT - 2);
       const c = pos.get(e.id);
-      html += `<button class="bloco ${e.estado === 'cancelada' ? 'cancelado' : ''}" data-ev="${esc(e.id)}" style="--c:${cor(e)};top:${top}px;height:${alt}px;left:calc(${(100 / n) * c}% + 2px);right:auto;width:calc(${100 / n}% - 4px)">
+      html += `<button class="bloco ${e.estado === 'cancelada' ? 'cancelado' : ''} ${eDoMeuSector(e) ? 'meu-sector-destaque' : ''}" data-ev="${esc(e.id)}" style="--c:${cor(e)};top:${top}px;height:${alt}px;left:calc(${(100 / n) * c}% + 2px);right:auto;width:calc(${100 / n}% - 4px)">
         <b>${esc(e.inicio)} ${esc(nomeCurto(e))}</b>${linhaResp(e)}${esc(e.titulo || oradoresTexto(e))}</button>`;
     }
     html += '</div>';
@@ -547,7 +657,7 @@ function renderEstatisticas() {
       if (!v) return;
       const h = v * escala;
       y -= h;
-      svg += `<rect x="${mL + i * larg + larg * 0.18}" y="${y}" width="${larg * 0.64}" height="${h - 1}" fill="${TIPOS[TIPOS_SESSAO[j]].cor}" rx="2"><title>${TIPOS[TIPOS_SESSAO[j]].curto}: ${v}</title></rect>`;
+      svg += `<rect class="clicavel" data-estat-mes="${i}" x="${mL + i * larg + larg * 0.18}" y="${y}" width="${larg * 0.64}" height="${h - 1}" fill="${TIPOS[TIPOS_SESSAO[j]].cor}" rx="2"><title>${TIPOS[TIPOS_SESSAO[j]].curto}: ${v} (clique para ver a lista)</title></rect>`;
     });
     const nome = new Intl.DateTimeFormat('pt-PT', { month: 'short' }).format(new Date(ano, i, 1)).replace('.', '');
     svg += `<text x="${mL + i * larg + larg / 2}" y="${H - 6}" text-anchor="middle">${nome}</text>`;
@@ -562,11 +672,13 @@ function renderEstatisticas() {
       oradores.set(o.nome, (oradores.get(o.nome) || 0) + 1);
       graus.set(o.grau || 'Não indicado', (graus.get(o.grau || 'Não indicado') || 0) + 1);
     }
-  const barrasH = (mapa, limite = 15) => {
+  const barrasH = (mapa, filtroTipo = '', limite = 15) => {
     const arr = [...mapa].sort((a, b) => b[1] - a[1]).slice(0, limite);
     const m = Math.max(1, ...arr.map((x) => x[1]));
     return arr.length
-      ? arr.map(([n, v]) => `<div class="barra-h"><span>${esc(n)}</span><span class="trilho"><span class="enchimento" style="display:block;width:${(100 * v) / m}%"></span></span><span>${v}</span></div>`).join('')
+      ? arr.map(([n, v]) => filtroTipo
+        ? `<button type="button" class="barra-h clicavel" data-estat-filtro="${filtroTipo}" data-estat-valor="${esc(n)}"><span>${esc(n)}</span><span class="trilho"><span class="enchimento" style="display:block;width:${(100 * v) / m}%"></span></span><span>${v}</span></button>`
+        : `<div class="barra-h"><span>${esc(n)}</span><span class="trilho"><span class="enchimento" style="display:block;width:${(100 * v) / m}%"></span></span><span>${v}</span></div>`).join('')
       : '<p class="vazio">Sem dados.</p>';
   };
   const patrocinadores = new Map();
@@ -584,10 +696,19 @@ function renderEstatisticas() {
   const areasCaml = porResp('caml');
   const setores = porResp('clinica');
   const visitas = new Map(ENFERMARIAS.map((en) => [en, doAno.filter((e) => e.tipo === 'visita' && e.enfermaria === en && e.estado === 'realizada').length]));
+  const setoresRotacao = ['1-D', '2-A', '2-C', 'UCIMI'].map((s) => [s, setores.get(s) || 0]);
+  const minRot = Math.min(...setoresRotacao.map((x) => x[1]));
+  const maxRot = Math.max(...setoresRotacao.map((x) => x[1]));
+  const menosUsados = setoresRotacao.filter((x) => x[1] === minRot).map((x) => x[0]);
+  const rotacaoMsg = maxRot === 0
+    ? 'Sem sessões clínicas atribuídas a sectores neste ano.'
+    : minRot === maxRot
+      ? `Distribuição equilibrada (${minRot} sessões por sector).`
+      : `Variação entre ${minRot} e ${maxRot} sessões. Próximo(s) com menor carga: ${menosUsados.join(', ')}.`;
 
   main.innerHTML = `
     <div class="cabecalho-sep">
-      <div><h2>Estatísticas e relatório</h2><p>Taxa de realização: sessões realizadas sobre as sessões com estado final registado (realizadas, adiadas ou canceladas).</p></div>
+      <div><h2>Estatísticas e relatório</h2><p>Clique numa barra do gráfico ou das listas para consultar as sessões correspondentes.</p></div>
       <div class="barra" style="margin:0">
         <label>Ano <select data-campo-vista="anoEstat">${anos().map((a) => `<option ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         <button class="btn" data-csv>Exportar para Excel (CSV)</button>
@@ -603,14 +724,24 @@ function renderEstatisticas() {
         </tbody></table></div>
       </section>
       <section class="cartao grafico" style="grid-column:1/-1"><h3>Actividades previstas por mês</h3>${svg}${legenda()}</section>
-      <section class="cartao"><h3>Sessões por orador</h3>${barrasH(oradores)}</section>
-      <section class="cartao"><h3>Intervenções por grau do orador</h3>${barrasH(graus)}</section>
-      <section class="cartao"><h3>Sessões externas por patrocinador</h3>${barrasH(patrocinadores)}</section>
-      <section class="cartao"><h3>Sessões clínicas por sector responsável</h3>${barrasH(setores)}</section>
-      <section class="cartao"><h3>Sessões mensais por área responsável</h3>${barrasH(areas)}</section>
-      <section class="cartao"><h3>Sessões do CAML por área responsável</h3>${barrasH(areasCaml)}</section>
-      <section class="cartao"><h3>Visitas clínicas realizadas por enfermaria</h3>${barrasH(visitas)}</section>
+      <section class="cartao"><h3>Rotação por sector (Sessão Clínica)</h3><p style="margin-top:0;color:var(--suave);font-size:.9rem">${esc(rotacaoMsg)}</p>${barrasH(new Map(setoresRotacao), 'setor')}</section>
+      <section class="cartao"><h3>Sessões por orador</h3>${barrasH(oradores, 'orador')}</section>
+      <section class="cartao"><h3>Intervenções por grau do orador</h3>${barrasH(graus, '')}</section>
+      <section class="cartao"><h3>Sessões externas por patrocinador</h3>${barrasH(patrocinadores, 'patrocinador')}</section>
+      <section class="cartao"><h3>Sessões clínicas por sector responsável</h3>${barrasH(setores, 'setor')}</section>
+      <section class="cartao"><h3>Sessões mensais por área responsável</h3>${barrasH(areas, 'area')}</section>
+      <section class="cartao"><h3>Sessões do CAML por área responsável</h3>${barrasH(areasCaml, 'caml')}</section>
+      <section class="cartao"><h3>Visitas clínicas realizadas por enfermaria</h3>${barrasH(visitas, 'visita')}</section>
     </div>`;
+}
+
+function abrirDrillDownEstat(titulo, eventos) {
+  abrirDialogo(`
+    <button class="btn fechar" data-fechar aria-label="Fechar">✕</button>
+    <h2 id="dialogo-titulo">${esc(titulo)}</h2>
+    <p style="color:var(--suave);margin-top:0">${eventos.length} sessão(ões) encontrada(s).</p>
+    ${eventos.length ? `<ul class="lista">${eventos.sort(ordenar).map((e) => itemLista(e)).join('')}</ul>` : '<p class="vazio">Sem sessões.</p>'}
+    <div class="accoes"><button type="button" class="btn" data-fechar>Fechar</button></div>`);
 }
 
 function exportarCsv() {
@@ -637,7 +768,7 @@ const SIMB_ESTADO = { planeada: '○', realizada: '✔', adiada: '↷', cancelad
 const nomeMes = (a, m) => new Intl.DateTimeFormat('pt-PT', { month: 'long' }).format(new Date(a, m, 1));
 
 function abrirPdf(tipoInicial) {
-  const ano = vista.ano || anoPorDefeito();
+  const ano = vista.sep === 'estatisticas' ? vista.anoEstat : (vista.ano || anoPorDefeito());
   const mesesCom = new Set(dados.eventos.filter((e) => e.data.startsWith(String(ano))).map((e) => Number(e.data.slice(5, 7)) - 1));
   abrirDialogo(`
     <button class="btn fechar" data-fechar aria-label="Fechar">✕</button>
@@ -741,6 +872,20 @@ function renderEdicao() {
   }
   const g = configGithub();
   const cfg = dados.configuracao;
+  let baseRasc = null;
+  try { baseRasc = JSON.parse(localStorage.getItem(CHAVE_BASE) || 'null'); } catch { baseRasc = null; }
+  const diff = haRascunho() ? resumoAlteracoes(baseRasc || publicados, dados) : null;
+  const totalDiff = diff ? diff.adicionadas.length + diff.alteradas.length + diff.eliminadas.length : 0;
+  const htmlDiff = diff
+    ? totalDiff || diff.configAlterada
+      ? `<p style="margin:6px 0 4px;font-size:.9rem"><b>+${diff.adicionadas.length}</b> nova(s) · <b>~${diff.alteradas.length}</b> alterada(s) · <b>-${diff.eliminadas.length}</b> eliminada(s)${diff.configAlterada ? ' · configuração alterada' : ''}</p>
+         <ul class="diff-lista">
+           ${diff.adicionadas.slice(0, 12).map((e) => `<li class="clicavel" data-ev="${esc(e.id)}"><span class="diff-tag add">+ Nova</span><span>${esc(fmtCurta(e.data))} · ${esc(tituloEvento(e))}</span></li>`).join('')}
+           ${diff.alteradas.slice(0, 12).map((e) => `<li class="clicavel" data-ev="${esc(e.id)}"><span class="diff-tag mod">~ Edição</span><span>${esc(fmtCurta(e.data))} · ${esc(tituloEvento(e))}</span></li>`).join('')}
+           ${diff.eliminadas.slice(0, 12).map((e) => `<li><span class="diff-tag del">- Removida</span><span>${esc(fmtCurta(e.data))} · ${esc(tituloEvento(e))}</span></li>`).join('')}
+         </ul>`
+      : '<p class="vazio" style="margin:6px 0 0">Sem diferenças face à base publicada.</p>'
+    : '';
   main.innerHTML = `
     <div class="cabecalho-sep"><div><h2>Edição dos dados</h2>
       <p>As alterações ficam guardadas neste dispositivo até serem publicadas. A página pública só muda depois de publicar.</p></div></div>
@@ -750,10 +895,12 @@ function renderEdicao() {
         <p>${dados.eventos.length} actividades no total.</p>
         <div class="barra">
           <button class="btn btn-primario" data-novo>+ Nova actividade</button>
+          ${pilhaDesfazer.length ? '<button class="btn" data-desfazer>↶ Anular última</button>' : ''}
           <button class="btn" data-exportar-json>Exportar JSON</button>
           <label class="btn" style="cursor:pointer">Importar JSON<input type="file" accept="application/json,.json" data-importar hidden></label>
           ${haRascunho() ? '<button class="btn btn-perigo" data-descartar>Descartar alterações locais</button>' : ''}
         </div>
+        ${htmlDiff}
       </section>
       <section class="cartao"><h3>Publicar no GitHub</h3>
         <p>Grava o ficheiro de dados directamente no repositório. A página pública e os calendários subscritos actualizam-se em 1 a 2 minutos.</p>
@@ -859,7 +1006,7 @@ function mostrarDetalhe(id) {
   abrirDialogo(`
     <button class="btn fechar" data-fechar aria-label="Fechar">✕</button>
     ${responsavel(e) ? `<p class="destaque-area" style="${estiloResp(e)}">${responsavel(e).rotulo}: <b>${esc(respTexto(e)) || 'por indicar'}</b></p>` : ''}
-    <p style="margin:0;color:${cor(e)};font-weight:600"><i class="ponto" style="--c:${cor(e)}"></i>${esc(TIPOS[e.tipo].nome)}</p>
+    <p class="detalhe-tipo" style="--c:${cor(e)}"><i class="ponto" style="--c:${cor(e)}"></i>${esc(TIPOS[e.tipo].nome)}</p>
     <h2 id="dialogo-titulo">${esc(e.titulo || (e.tipo === 'visita' ? 'Visita clínica' : 'Tema por definir'))}</h2>
     <p class="cap" style="margin:0">${esc(fmtLonga(e.data))}, ${esc(e.inicio)}–${esc(e.fim)} ${etiquetaEstado(e)}</p>
     ${f ? `<p class="aviso-dados">Este dia é ${esc(f.nome)}.</p>` : ''}
@@ -875,14 +1022,113 @@ function mostrarDetalhe(id) {
       ${campo('Anexos', (e.anexos || []).map((a) => ligacaoSegura(a.url, a.nome || a.url)).join('<br>'))}
       ${campo('Notas', esc(e.notas).replace(/\n/g, '<br>'))}
     </dl>
+    ${edicao ? `<div class="estado-rapido" role="group" aria-label="Alterar estado rapidamente"><span>Estado:</span>${Object.entries(ESTADOS).map(([k, v]) => `<button type="button" class="btn" data-estado-rapido="${k}" data-ev-id="${esc(e.id)}" aria-pressed="${e.estado === k}">${v}</button>`).join('')}</div>` : ''}
     <div class="accoes">
+      <button class="btn" data-anuncio="${esc(e.id)}">Copiar anúncio</button>
+      <button class="btn" data-copiar-ev="${esc(e.id)}">Copiar ligação</button>
       <button class="btn" data-ics-um="${esc(e.id)}">Adicionar ao calendário</button>
       ${edicao ? `<button class="btn btn-perigo" data-eliminar="${esc(e.id)}">Eliminar</button><button class="btn" data-duplicar="${esc(e.id)}">Duplicar</button><button class="btn btn-primario" data-editar="${esc(e.id)}">Editar</button>` : ''}
     </div>`);
 }
 
+// --- Pesquisa global / Paleta de comandos (Ctrl+K ou /) ------------------------------
+let idxPaleta = 0;
+function acoesPaleta() {
+  return [
+    { rotulo: 'Ir para Início', sub: 'Resumo e próxima sessão', acao: () => { location.hash = 'inicio'; } },
+    { rotulo: 'Ir para Calendário', sub: 'Vista mensal e semanal', acao: () => { location.hash = 'calendario'; } },
+    { rotulo: 'Ir para Estatísticas', sub: 'Gráficos e relatórios', acao: () => { location.hash = 'estatisticas'; } },
+    { rotulo: 'Ir para Definições', sub: 'Tema, cores, letra e o meu sector', acao: () => { location.hash = 'definicoes'; } },
+    { rotulo: 'Alternar tema claro / escuro', sub: `Actual: ${modoEfectivo()}`, acao: () => { tema = modoEfectivo() === 'escuro' ? 'claro' : 'escuro'; guardarOpcao(CHAVE_TEMA, tema); aplicarAparencia(); avisar(`Tema ${tema}.`); } },
+    { rotulo: 'Exportar lista em PDF', sub: 'Escolher meses e tipos', acao: () => abrirPdf('') },
+    ...(edicao ? [{ rotulo: '+ Nova actividade', sub: 'Abrir formulário de criação', acao: () => mostrarFormulario(null, 'clinica') }] : []),
+  ];
+}
+function abrirPesquisa() {
+  idxPaleta = 0;
+  abrirDialogo(`
+    <button class="btn fechar" data-fechar aria-label="Fechar">✕</button>
+    <h2 id="dialogo-titulo">Pesquisar actividades e acções</h2>
+    <input type="search" id="paleta-q" class="paleta-input" placeholder="Pesquisar tema, orador, sector, patrocinador, data…" autocomplete="off" aria-label="Pesquisar">
+    <ul class="paleta-lista" id="paleta-res"></ul>
+    <p class="paleta-dica"><span><kbd>↑</kbd> <kbd>↓</kbd> navegar</span><span><kbd>Enter</kbd> abrir</span><span><kbd>Esc</kbd> fechar</span></p>`);
+  const inp = $('#paleta-q', dialogo);
+  const res = $('#paleta-res', dialogo);
+  const desenhar = () => {
+    const q = inp.value.trim().toLowerCase();
+    const acoes = acoesPaleta().filter((a) => !q || `${a.rotulo} ${a.sub}`.toLowerCase().includes(q));
+    const evs = q
+      ? dados.eventos
+          .filter((e) => JSON.stringify([e.titulo, e.oradores, e.moderador, e.patrocinador, e.responsavel, respTexto(e), e.local, e.notas, e.data, TIPOS[e.tipo].nome]).toLowerCase().includes(q))
+          .slice(0, 14)
+      : dados.eventos.filter((e) => e.data >= hojeIso() && e.estado !== 'cancelada').slice(0, 6);
+    const itens = [];
+    let html = '';
+    if (evs.length) {
+      html += `<li class="paleta-grupo">${q ? `Actividades (${evs.length})` : 'Próximas actividades'}</li>`;
+      for (const e of evs) {
+        const i = itens.length;
+        itens.push({ tipo: 'ev', id: e.id });
+        html += `<li><button type="button" class="paleta-item ${i === idxPaleta ? 'ativo' : ''}" data-paleta-i="${i}"><i class="ponto" style="--c:${cor(e)}"></i><span><b>${esc(tituloEvento(e))}</b><span class="paleta-sub">${esc(fmtCurta(e.data))}, ${esc(e.inicio)} · ${esc(ESTADOS[e.estado])}${oradoresTexto(e) ? ' · ' + esc(oradoresTexto(e)) : ''}</span></span></button></li>`;
+      }
+    }
+    if (acoes.length) {
+      html += '<li class="paleta-grupo">Acções rápidas</li>';
+      for (const a of acoes) {
+        const i = itens.length;
+        itens.push({ tipo: 'acao', acao: a.acao });
+        html += `<li><button type="button" class="paleta-item ${i === idxPaleta ? 'ativo' : ''}" data-paleta-i="${i}"><span><b>${esc(a.rotulo)}</b><span class="paleta-sub">${esc(a.sub)}</span></span></button></li>`;
+      }
+    }
+    if (!itens.length) html = '<li class="vazio" style="padding:10px 6px">Sem resultados.</li>';
+    res.innerHTML = html;
+    res._itens = itens;
+  };
+  desenhar();
+  inp.focus();
+  inp.addEventListener('input', () => { idxPaleta = 0; desenhar(); });
+  inp.addEventListener('keydown', (ev) => {
+    const itens = res._itens || [];
+    if (!itens.length) return;
+    if (ev.key === 'ArrowDown') {
+      ev.preventDefault();
+      idxPaleta = (idxPaleta + 1) % itens.length;
+      desenhar();
+      res.querySelector('.ativo')?.scrollIntoView({ block: 'nearest' });
+    } else if (ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      idxPaleta = (idxPaleta - 1 + itens.length) % itens.length;
+      desenhar();
+      res.querySelector('.ativo')?.scrollIntoView({ block: 'nearest' });
+    } else if (ev.key === 'Enter') {
+      ev.preventDefault();
+      const sel = itens[idxPaleta];
+      if (!sel) return;
+      dialogo.close();
+      if (sel.tipo === 'ev') mostrarDetalhe(sel.id);
+      else sel.acao();
+    }
+  });
+  res.addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-paleta-i]');
+    if (!b) return;
+    const sel = (res._itens || [])[Number(b.dataset.paletaI)];
+    if (!sel) return;
+    dialogo.close();
+    if (sel.tipo === 'ev') mostrarDetalhe(sel.id);
+    else sel.acao();
+  });
+}
+
+function unicosOrdenados(valores) {
+  return [...new Set(valores.map((v) => String(v || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
+}
+function htmlDatalist(id, valores) {
+  return `<datalist id="${id}">${valores.map((v) => `<option value="${esc(v)}">`).join('')}</datalist>`;
+}
+
 function linhaOrador(o = {}) {
-  return `<div class="linha-din"><input name="orador-nome" placeholder="Nome" value="${esc(o.nome)}" aria-label="Nome do orador">
+  return `<div class="linha-din"><input name="orador-nome" list="dl-oradores" placeholder="Nome" value="${esc(o.nome)}" aria-label="Nome do orador">
     <select name="orador-grau" aria-label="Grau"><option value="">Grau…</option>${GRAUS.map((g) => `<option ${g === o.grau ? 'selected' : ''}>${g}</option>`).join('')}</select>
     <button type="button" class="btn" data-remover-linha aria-label="Remover">✕</button></div>`;
 }
@@ -901,9 +1147,17 @@ function mostrarFormulario(id, tipoNovo, base) {
     local: dados.configuracao.localPorDefeito?.[tipo] || '', ligacao: '', estado: 'planeada', notas: '', anexos: [],
     patrocinador: '', declaracaoConflitos: false, areaResponsavel: '', areaOutra: '', setorResponsavel: '', setorOutro: '', enfermaria: '', responsavel: '', ...(base || {}),
   };
+  const dlOradores = unicosOrdenados(dados.eventos.flatMap((x) => (x.oradores || []).map((o) => o.nome)));
+  const dlModeradores = unicosOrdenados(dados.eventos.map((x) => x.moderador));
+  const dlPatrocinadores = unicosOrdenados(dados.eventos.map((x) => x.patrocinador));
+  const dlLocais = unicosOrdenados(dados.eventos.map((x) => x.local));
   abrirDialogo(`
     <button class="btn fechar" data-fechar aria-label="Fechar">✕</button>
     <h2 id="dialogo-titulo">${orig ? 'Editar actividade' : 'Nova actividade'}</h2>
+    ${htmlDatalist('dl-oradores', dlOradores)}
+    ${htmlDatalist('dl-moderadores', dlModeradores)}
+    ${htmlDatalist('dl-patrocinadores', dlPatrocinadores)}
+    ${htmlDatalist('dl-locais', dlLocais)}
     <form class="formulario" data-form-evento="${esc(id || '')}">
       <p class="aviso-dados largo">Página pública: não introduza dados de doentes nem informação clínica identificável.</p>
       <label>Tipo<select name="tipo">${TIPOS_SESSAO.map((t) => `<option value="${t}" ${t === e.tipo ? 'selected' : ''}>${TIPOS[t].nome}</option>`).join('')}</select></label>
@@ -925,11 +1179,11 @@ function mostrarFormulario(id, tipoNovo, base) {
         <label><b>Sector responsável</b><select name="setorResponsavel" data-resp-select><option value="">— Seleccionar —</option>${SETORES.map((a) => `<option ${a === e.setorResponsavel ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         <label data-so-outra>Indique qual<input name="setorOutro" value="${esc(e.setorOutro)}" placeholder="Outro sector…"></label>
       </div>
-      <label>Moderador<input name="moderador" value="${esc(e.moderador)}"></label>
-      <label>Local<input name="local" value="${esc(e.local)}"></label>
+      <label>Moderador<input name="moderador" list="dl-moderadores" value="${esc(e.moderador)}"></label>
+      <label>Local<input name="local" list="dl-locais" value="${esc(e.local)}"></label>
       <label class="largo">Ligação (videoconferência ou página)<input type="url" name="ligacao" value="${esc(e.ligacao)}" placeholder="https://…"></label>
       <div class="largo so-tipo" data-so="externa" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
-        <label>Empresa patrocinadora<input name="patrocinador" value="${esc(e.patrocinador)}"></label>
+        <label>Empresa patrocinadora<input name="patrocinador" list="dl-patrocinadores" value="${esc(e.patrocinador)}"></label>
         <label class="linha"><input type="checkbox" name="declaracaoConflitos" ${e.declaracaoConflitos ? 'checked' : ''}> Declaração de conflitos de interesse registada</label>
       </div>
       <div class="largo so-tipo" data-so="visita" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
@@ -1027,7 +1281,11 @@ function gravarFormulario(f) {
 // --- Encaminhamento e eventos ---------------------------------------------------------
 function render() {
   document.body.classList.toggle('edicao', edicao);
-  for (const a of document.querySelectorAll('.separadores a')) a.toggleAttribute('aria-current', a.dataset.sep === vista.sep) && a.setAttribute('aria-current', 'page');
+  for (const a of document.querySelectorAll('.separadores a, .nav-movel a')) {
+    const ativo = a.dataset.sep === vista.sep || (a.closest('.nav-movel') && a.dataset.sep === 'clinica' && TIPOS[vista.sep]);
+    if (ativo) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  }
   const s = vista.sep;
   if (s === 'inicio') renderInicio();
   else if (s === 'calendario') renderCalendario();
@@ -1039,25 +1297,80 @@ function render() {
 
 function irPara() {
   const [h, sub = ''] = location.hash.slice(1).split('/');
+  if (h === 'ev' && sub) {
+    vista.sep = 'inicio';
+    render();
+    mostrarDetalhe(decodeURIComponent(sub));
+    return;
+  }
   vista.sep = SEPARADORES.includes(h) ? h : 'inicio';
   vista.sub = vista.sep === 'definicoes' && sub === 'acerca' ? 'acerca' : '';
   if (vista.sep === 'edicao' && !edicao) vista.sep = 'inicio';
-  vista.estado = vista.pesquisa = vista.enfermaria = '';
+  vista.estado = vista.pesquisa = '';
   vista.resp.clear();
   render();
   $(`.separadores a[data-sep="${vista.sep}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
 document.addEventListener('click', async (ev) => {
-  const t = ev.target.closest('button, [data-ev], [data-ir], [data-dia]');
+  const t = ev.target.closest('button, [data-ev], [data-ir], [data-dia], rect[data-estat-mes]');
   if (!t) return;
   const d = t.dataset;
+  if ('abrirPesquisa' in d) return abrirPesquisa();
+  if ('desfazer' in d) return desfazerUltima();
+  if ('fecharUpdate' in d) {
+    const v = d.fecharUpdate;
+    if (v) guardarOpcao(CHAVE_UPDATE_IGNORADA, v);
+    $('#faixa-update').hidden = true;
+    return;
+  }
+  if (d.anuncio) {
+    const e = dados.eventos.find((x) => x.id === d.anuncio);
+    if (!e) return;
+    await navigator.clipboard?.writeText(formatarAnuncio(e)).catch(() => {});
+    return avisar('Anúncio copiado (pronto a colar no WhatsApp ou email).');
+  }
+  if (d.copiarEv) {
+    await navigator.clipboard?.writeText(linkEvento(d.copiarEv)).catch(() => {});
+    return avisar('Ligação directa da sessão copiada.');
+  }
+  if (d.estadoRapido && d.evId) {
+    const lista = dados.eventos.map((x) => (x.id === d.evId ? { ...x, estado: d.estadoRapido } : x));
+    guardar(lista, `Estado actualizado para «${ESTADOS[d.estadoRapido]}».`);
+    return mostrarDetalhe(d.evId);
+  }
+  if ('calMeuSector' in d) {
+    vista.calResp = vista.calResp === meuSector ? '' : meuSector;
+    return render();
+  }
+  if (d.estatMes !== undefined) {
+    const m = Number(d.estatMes);
+    const ano = vista.anoEstat;
+    const evs = dados.eventos.filter((e) => e.data.startsWith(`${ano}-${pad(m + 1)}`) && e.estado !== 'cancelada');
+    return abrirDrillDownEstat(`${nomeMes(ano, m)} de ${ano}`, evs);
+  }
+  if (d.estatFiltro) {
+    const ano = vista.anoEstat;
+    const val = d.estatValor;
+    const doAno = dados.eventos.filter((e) => e.data.startsWith(String(ano)) && e.estado !== 'cancelada');
+    let evs = [];
+    if (d.estatFiltro === 'orador') evs = doAno.filter((e) => (e.oradores || []).some((o) => o.nome === val));
+    else if (d.estatFiltro === 'patrocinador') evs = doAno.filter((e) => e.tipo === 'externa' && e.patrocinador === val);
+    else if (d.estatFiltro === 'setor') evs = doAno.filter((e) => e.tipo === 'clinica' && (respTexto(e) || 'Por indicar') === val);
+    else if (d.estatFiltro === 'area') evs = doAno.filter((e) => e.tipo === 'mensal' && (respTexto(e) || 'Por indicar') === val);
+    else if (d.estatFiltro === 'caml') evs = doAno.filter((e) => e.tipo === 'caml' && (respTexto(e) || 'Por indicar') === val);
+    else if (d.estatFiltro === 'visita') evs = doAno.filter((e) => e.tipo === 'visita' && e.enfermaria === val && e.estado === 'realizada');
+    return abrirDrillDownEstat(`${val} (${ano})`, evs);
+  }
   if (d.ev) {
     if (dialogo.open) dialogo.close();
     return mostrarDetalhe(d.ev);
   }
   if (d.ir) return (location.hash = d.ir);
   if (d.dia) {
+    vista.diaSel = d.dia;
+    document.querySelectorAll('.mes .dia.seleccionado').forEach((el) => el.classList.remove('seleccionado'));
+    t.classList.add('seleccionado');
     const evs = eventosFiltrados().filter((e) => e.data === d.dia);
     $('#dia-seleccionado').innerHTML = `<div class="cartao"><h3 class="cap">${esc(fmtLonga(d.dia))}</h3>${evs.length ? `<ul class="lista">${evs.map((e) => itemLista(e, false)).join('')}</ul>` : '<p class="vazio">Sem actividades.</p>'}${edicao ? `<button class="btn" data-novo data-data="${d.dia}">+ Nova neste dia</button>` : ''}</div>`;
     return;
@@ -1128,6 +1441,7 @@ document.addEventListener('click', async (ev) => {
     if (!confirm('Descartar todas as alterações locais e voltar aos dados publicados?')) return;
     localStorage.removeItem(CHAVE_RASCUNHO);
     localStorage.removeItem(CHAVE_BASE);
+    pilhaDesfazer.length = 0;
     dados = structuredClone(publicados);
     cacheFeriados = null;
     actualizarFaixa();
@@ -1162,6 +1476,11 @@ document.addEventListener('click', async (ev) => {
 
 document.addEventListener('change', (ev) => {
   const t = ev.target;
+  if ('mesSalto' in t.dataset && /^\d{4}-\d{2}$/.test(t.value)) {
+    const [a, m] = t.value.split('-').map(Number);
+    vista.calData = new Date(a, m - 1, 1, 12);
+    return render();
+  }
   if (t.dataset.filtro) {
     t.checked ? vista.filtros.add(t.dataset.filtro) : vista.filtros.delete(t.dataset.filtro);
     return render();
@@ -1197,8 +1516,31 @@ document.addEventListener('click', (ev) => {
   }
 });
 
-// Teclado: Enter ou espaço activam os elementos com role="button" (alertas, dias do mês)
+// Teclado: atalhos globais (Ctrl+K, /), navegação no calendário e Enter/Espaço em botões simulados
 document.addEventListener('keydown', (ev) => {
+  const emCampo = ev.target.matches?.('input, textarea, select, [contenteditable="true"]');
+  if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') {
+    ev.preventDefault();
+    return abrirPesquisa();
+  }
+  if (!dialogo.open && !emCampo) {
+    if (ev.key === '/') {
+      ev.preventDefault();
+      return abrirPesquisa();
+    }
+    if (vista.sep === 'calendario') {
+      if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+        const n = ev.key === 'ArrowLeft' ? -1 : 1;
+        const c = vista.calData;
+        vista.calData = vista.calModo === 'mes' ? new Date(c.getFullYear(), c.getMonth() + n, 1, 12) : somarDias(c, 7 * n);
+        return render();
+      }
+      if (ev.key.toLowerCase() === 't') {
+        vista.calData = new Date();
+        return render();
+      }
+    }
+  }
   if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('[role="button"][data-ev], [role="button"][data-dia]')) {
     ev.preventDefault();
     ev.target.click();
@@ -1343,6 +1685,10 @@ document.addEventListener('change', (ev) => {
     aplicarAparencia();
     const f = FONTES[fonte];
     avisar(fonteInstalada(f.teste) ? `Tipo de letra: ${f.nome}.` : `${f.nome} não está instalada neste dispositivo; é usada uma letra semelhante.`);
+  } else if (t.name === 'def-meu-sector') {
+    meuSector = t.value;
+    guardarOpcao(CHAVE_MEU_SECTOR, meuSector);
+    avisar(meuSector ? `O meu sector: ${meuSector}.` : 'Sem sector destacado.');
   }
 });
 
@@ -1375,6 +1721,10 @@ function htmlGeral() {
       ${grupoOpcoes('Tema', 'def-tema', Object.entries(TEMAS).map(([k, v]) => [k, `<b>${v.nome}</b><small>${v.desc}</small>`]), tema)}
       ${grupoOpcoes('Esquema de cores', 'def-esquema', Object.entries(ESQUEMAS).map(([k, v]) => [k, `<span class="amostra-cores" aria-hidden="true">${v.amostra.map((c) => `<i style="background:${c}"></i>`).join('')}</span><b>${v.nome}</b>`]), esquema)}
       ${grupoOpcoes('Tipo de letra', 'def-fonte', Object.entries(FONTES).map(([k, v]) => [k, `<span class="amostra-fonte" style="font-family:var(--f-${v.f})">Actividades</span><b>${v.nome}</b><small>${v.desc}${fonteInstalada(v.teste) ? '' : ' · não instalada neste dispositivo'}</small>`]), fonte)}
+    </section>
+    <section class="cartao" style="margin-top:16px"><h3>O meu sector</h3>
+      <p class="vazio" style="margin-top:0">Destaca as sessões do seu sector no calendário, mostra a próxima sessão no Início e cria um filtro rápido.</p>
+      ${grupoOpcoes('Sector preferido', 'def-meu-sector', [['', '<b>Nenhum</b><small>Ver todos por igual</small>'], ...SETORES.filter((s) => s !== 'Outro').map((s) => [s, `<b>${esc(s)}</b>`])], meuSector)}
     </section>
     <section class="cartao" style="margin-top:16px"><h3>Dados e ferramentas</h3>
       <p>${dadosEm} Sem dados clínicos de doentes.</p>
@@ -1506,7 +1856,35 @@ carregar().then(() => {
   actualizarFaixa();
   irPara();
   if (window.__DADOS_EMBUTIDOS__) actualizarOnline();
+  if (window.__TAURI__ || window.__DADOS_EMBUTIDOS__) verificarActualizacaoApp();
 });
+
+// Compara versões semver simples (ex.: 1.29.0 > 1.28.0)
+function versaoMaisRecente(remota, local) {
+  const a = String(remota).replace(/^v/, '').split('.').map(Number);
+  const b = String(local).replace(/^v/, '').split('.').map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] || 0) > (b[i] || 0)) return true;
+    if ((a[i] || 0) < (b[i] || 0)) return false;
+  }
+  return false;
+}
+
+// Versão instalada/autónoma: verifica se há nova versão publicada no GitHub Releases
+async function verificarActualizacaoApp() {
+  try {
+    const r = await fetch('https://api.github.com/repos/lspinhia/Area-C/releases/latest', { cache: 'no-store' });
+    if (!r.ok) return;
+    const j = await r.json();
+    const tag = String(j.tag_name || '');
+    const ignorada = (() => { try { return localStorage.getItem(CHAVE_UPDATE_IGNORADA) || ''; } catch { return ''; } })();
+    if (!tag || tag === ignorada || !versaoMaisRecente(tag, VERSAO_APP)) return;
+    const f = $('#faixa-update');
+    if (!f) return;
+    f.innerHTML = `Nova versão disponível: <b>${esc(tag)}</b> (actual: v${esc(VERSAO_APP)}). <a class="btn" href="https://github.com/lspinhia/Area-C/releases/latest" target="_blank" rel="noopener">Descarregar</a><button type="button" class="btn" data-fechar-update="${esc(tag)}">Ignorar</button>`;
+    f.hidden = false;
+  } catch { /* sem rede ou limite da API: ignora */ }
+}
 
 // Versão autónoma/instalada: vai buscar os dados publicados no sítio (se houver rede)
 async function actualizarOnline() {

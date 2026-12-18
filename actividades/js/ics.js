@@ -92,6 +92,15 @@ export function gerarIcs(eventos, nomeCalendario = 'Actividades formativas e cie
       `STATUS:${e.estado === 'cancelada' ? 'CANCELLED' : 'CONFIRMED'}`,
       ...(e.local ? [`LOCATION:${escapar(e.local)}`] : []),
       ...(e.ligacao && urlSegura(e.ligacao) ? [`URL:${e.ligacao}`] : []),
+      ...(e.estado !== 'cancelada'
+        ? [
+            'BEGIN:VALARM',
+            'ACTION:DISPLAY',
+            'TRIGGER:-PT30M',
+            `DESCRIPTION:${escapar('Lembrete: ' + tituloEvento(e))}`,
+            'END:VALARM',
+          ]
+        : []),
       'END:VEVENT',
     );
   }

@@ -1,14 +1,18 @@
 name: Gerar instaladores (Windows, macOS, Linux)
 
-# Manual: Actions → «Gerar instaladores» → Run workflow, indicando a versão (ex.: 1.0.0).
+# Automático: ao integrar alterações de versão em main (se a «release» vX.Y.Z ainda não existir).
+# Manual: Actions → «Gerar instaladores» → Run workflow (versão em branco = lê VERSAO_APP de actividades/js/app.js).
 # Cria a «release» vX.Y.Z com os instaladores e o ZIP portátil.
 on:
+  push:
+    branches: [main]
+    paths: ['actividades/js/app.js', 'aplicacao/**', '.github/workflows/instaladores.yml']
   workflow_dispatch:
     inputs:
       versao:
-        description: 'Versão (ex.: 1.0.0)'
-        required: true
-        default: '1.0.0'
+        description: 'Versão (ex.: 1.28.0; vazio = usar VERSAO_APP de app.js)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -16,15 +20,39 @@ permissions:
 jobs:
   validar:
     runs-on: ubuntu-latest
+    outputs:
+      versao: ${{ steps.versao.outputs.versao }}
+      publicar: ${{ steps.versao.outputs.publicar }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: node ferramentas/validar.mjs
+      - name: Determinar versão
+        id: versao
+        env:
+          INPUT_VERSAO: ${{ github.event.inputs.versao }}
+          EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$INPUT_VERSAO" ]; then
+            VERSAO="$INPUT_VERSAO"
+          else
+            VERSAO=$(node -e "const fs=require('fs'); const m=fs.readFileSync('actividades/js/app.js','utf8').match(/const VERSAO_APP = '([^']+)'/); if(!m) process.exit(1); console.log(m[1]);")
+          fi
+          echo "versao=$VERSAO" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT_NAME" = "push" ] && gh release view "v$VERSAO" >/dev/null 2>&1; then
+            echo "Release v$VERSAO já existe; a ignorar compilação automática."
+            echo "publicar=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "A preparar release v$VERSAO."
+            echo "publicar=true" >> "$GITHUB_OUTPUT"
+          fi
 
   instaladores:
     needs: validar
+    if: needs.validar.outputs.publicar == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -52,10 +80,19 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
       - name: Definir versão
         shell: bash
+        env:
+          VERSAO: ${{ needs.validar.outputs.versao }}
         run: |
-          npm version ${{ inputs.versao }} --no-git-tag-version --allow-same-version
-          sed -i.bak 's/"version": "[^"]*"/"version": "${{ inputs.versao }}"/' src-tauri/tauri.conf.json
-          sed -i.bak '0,/^version = /s/^version = .*/version = "${{ inputs.versao }}"/' src-tauri/Cargo.toml
+          npm version "$VERSAO" --no-git-tag-version --allow-same-version
+          node -e "
+            const fs = require('fs');
+            const v = process.env.VERSAO;
+            const conf = JSON.parse(fs.readFileSync('src-tauri/tauri.conf.json', 'utf8'));
+            conf.version = v;
+            fs.writeFileSync('src-tauri/tauri.conf.json', JSON.stringify(conf, null, 2) + '\n');
+            const cargo = fs.readFileSync('src-tauri/Cargo.toml', 'utf8');
+            fs.writeFileSync('src-tauri/Cargo.toml', cargo.replace(/^version = \".*\"/m, 'version = \"' + v + '\"'));
+          "
       - run: npm install --no-audit --no-fund
       - name: Gerar instaladores
         shell: bash
@@ -79,7 +116,8 @@ jobs:
           path: saida/*
 
   publicar:
-    needs: instaladores
+    needs: [validar, instaladores]
+    if: needs.validar.outputs.publicar == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -102,7 +140,8 @@ jobs:
       - name: Criar release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSAO: ${{ needs.validar.outputs.versao }}
         run: |
-          gh release create "v${{ inputs.versao }}" ficheiros/* \
-            --title "Actividades Área C ${{ inputs.versao }}" \
+          gh release create "v$VERSAO" ficheiros/* \
+            --title "Actividades Área C $VERSAO" \
             --notes-file ferramentas/NOTAS-instalacao.md

@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "actualizado": "2026-12-13T17:41:46.200Z",
+  "actualizado": "2026-12-18T21:53:40.163Z",
   "configuracao": {
     "horarios": {
       "clinica": {
@@ -31,7 +31,20 @@
       "caml": "",
       "visita": ""
     },
-    "feriadosAdicionais": [],
+    "feriadosAdicionais": [
+      {
+        "data": "2026-12-31",
+        "nome": "Véspera de Ano Novo"
+      },
+      {
+        "data": "2027-02-09",
+        "nome": "Carnaval"
+      },
+      {
+        "data": "2027-12-24",
+        "nome": "Véspera de Natal"
+      }
+    ],
     "pausas": [],
     "datasRemovidas": [
       "clinica|2027-01-05",

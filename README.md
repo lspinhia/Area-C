@@ -13,6 +13,8 @@ Inclui pesquisa global (`Ctrl+K` ou `/`), personalização *O meu sector*, cópi
 Exporta calendários `.ics` (subscrevíveis no Outlook, Google Calendar e Android, com lembrete automático de 30 minutos) e relatórios em CSV/PDF.
 **Não contém dados de doentes nem registo de presenças.**
 
+- **Manual do Utilizador (PDF, incl. Guia Rápido numa Só Página):** [Manual-Utilizador-Area-C.pdf](https://lspinhia.github.io/Area-C/Manual-Utilizador-Area-C.pdf)
+
 ### Instalar
 
 - **Windows, macOS ou Linux:** abra o endereço no Chrome ou no Edge e clique em *Instalar* (botão no topo da página ou ícone na barra de endereço).

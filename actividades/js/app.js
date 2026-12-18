@@ -6,7 +6,7 @@ import { qrSvg } from './qr.js';
 
 // Versão da aplicação, no formato 1.<funcionalidade>.<correcção> (tem de coincidir com VERSAO em sw.js; ferramentas/validar.mjs verifica).
 // DATA_VERSAO é a data desta versão: o ano do rodapé é o dela.
-const VERSAO_APP = '1.30.0';
+const VERSAO_APP = '1.30.1';
 const DATA_VERSAO = '2026-12-18';
 
 // Ligação clicável só se for http, https ou mailto; caso contrário mostra apenas o texto.
@@ -248,6 +248,7 @@ const exportarIcs = (eventos, nome) => descarregar(nome, gerarIcs(eventos), 'tex
 const BASE_PUBLICA = 'https://lspinhia.github.io/Area-C/';
 // Na versão autónoma/instalada (file://) o endereço tem de ser o do sítio público.
 const urlIcs = (tipo = 'todas') => new URL(`ics/${tipo}.ics`, window.__DADOS_EMBUTIDOS__ || !/^https?:$/.test(location.protocol) ? BASE_PUBLICA : location.href).href;
+const urlManual = () => (window.__DADOS_EMBUTIDOS__ || !/^https?:$/.test(location.protocol) ? `${BASE_PUBLICA}Manual-Utilizador-Area-C.pdf` : 'Manual-Utilizador-Area-C.pdf');
 
 // --- Alertas -------------------------------------------------------------------
 function alertas() {
@@ -1214,6 +1215,7 @@ function acoesPaleta() {
     { rotulo: 'Ir para Definições', sub: 'Tema, cores, letra e o meu sector', acao: () => { location.hash = 'definicoes'; } },
     { rotulo: 'Alternar tema claro / escuro', sub: `Actual: ${modoEfectivo()}`, acao: () => { tema = modoEfectivo() === 'escuro' ? 'claro' : 'escuro'; guardarOpcao(CHAVE_TEMA, tema); aplicarAparencia(); avisar(`Tema ${tema}.`); } },
     { rotulo: 'Exportar lista em PDF', sub: 'Escolher meses e tipos', acao: () => abrirPdf('') },
+    { rotulo: 'Abrir Manual do Utilizador (PDF)', sub: 'Guia completo + resumo numa só página', acao: () => { const u = urlManual(); if (window.__TAURI__?.opener?.openUrl) window.__TAURI__.opener.openUrl(u).catch(() => {}); else window.open(u, '_blank', 'noopener'); } },
     ...(edicao ? [{ rotulo: '+ Nova actividade', sub: 'Abrir formulário de criação', acao: () => mostrarFormulario(null, 'clinica') }] : []),
   ];
 }
@@ -1911,7 +1913,10 @@ function htmlGeral() {
     </section>
     <section class="cartao" style="margin-top:16px"><h3>Dados e ferramentas</h3>
       <p>${dadosEm} Sem dados clínicos de doentes.</p>
-      <div class="ferramentas"><button class="btn" id="btn-modo-edicao" data-modo-edicao>${edicao ? 'Sair do modo de edição' : 'Modo de edição'}</button></div>
+      <div class="ferramentas">
+        <button class="btn" id="btn-modo-edicao" data-modo-edicao>${edicao ? 'Sair do modo de edição' : 'Modo de edição'}</button>
+        <a class="btn" href="${esc(urlManual())}" target="_blank" rel="noopener">Manual do utilizador (PDF)</a>
+      </div>
       ${links}
     </section>`;
 }
@@ -1941,6 +1946,7 @@ function infoTecnica() {
     ['Ecrã', `${window.innerWidth} × ${window.innerHeight} px, densidade ${window.devicePixelRatio}`],
     ['Tecnologia', 'HTML, CSS e JavaScript nativos (módulos ES), sem dependências externas; service worker para uso sem rede; dados em JSON'],
     ['Código-fonte', 'https://github.com/lspinhia/Area-C', 'lig-fonte'],
+    ['Manual do utilizador', `${BASE_PUBLICA}Manual-Utilizador-Area-C.pdf`, 'lig-manual'],
     ['Sítio público', 'https://lspinhia.github.io/Area-C/', 'lig-sitio'],
     ['Privacidade', 'Sem dados clínicos de doentes e sem registo de presenças. O token do GitHub, quando usado, fica só neste navegador (por omissão, apenas nesta sessão).'],
   ];
@@ -2031,6 +2037,8 @@ window.addEventListener('hashchange', irPara);
 // Arranque
 $('#rodape-copyright').textContent = `© ${DATA_VERSAO.slice(0, 4)} Luís Santos Pinheiro - Desenvolvido com o Claude Code`;
 $('#rodape-versao').textContent = `Versão ${VERSAO_APP}`;
+const _ligManual = $('#rodape-manual');
+if (_ligManual) _ligManual.href = urlManual();
 if (new URLSearchParams(location.search).has('editar')) {
   edicao = true;
   localStorage.setItem(CHAVE_EDICAO, '1');

@@ -1,6 +1,6 @@
 [package]
 name = "actividades-area-c"
-version = "1.0.0"
+version = "1.31.0"
 description = "Actividades Formativas e Científicas — Medicina Interna, Área C"
 edition = "2021"
 publish = false

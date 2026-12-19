@@ -29,7 +29,8 @@
       </div>
     </div>
     <div class="topo-accoes">
-      <button id="btn-pesquisa" class="btn btn-claro" data-abrir-pesquisa aria-label="Pesquisar (Ctrl+K ou /)" title="Pesquisar (Ctrl+K ou /)">&#128269;&#xFE0E; <span class="ocultar-movel">Pesquisar</span><kbd class="ocultar-movel">/</kbd></button>
+      <a class="btn btn-claro ocultar-movel" href="#kiosk" title="Modo Ecrã / Sala de Reuniões" aria-label="Modo Ecrã"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 22h8M12 18v4"/></svg><span>Modo Ecrã</span></a>
+      <button id="btn-pesquisa" class="btn btn-claro" data-abrir-pesquisa aria-label="Pesquisar (Ctrl+K ou /)" title="Pesquisar (Ctrl+K ou /)"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> <span class="ocultar-movel">Pesquisar</span><kbd class="ocultar-movel">/</kbd></button>
       <button id="btn-instalar" class="btn btn-claro" hidden>Instalar</button>
     </div>
   </header>
@@ -42,9 +43,10 @@
     <a href="#mensal" data-sep="mensal"><i class="ponto" style="--c:#6f3cb4"></i>Sessão Mensal</a>
     <a href="#caml" data-sep="caml"><i class="ponto" style="--c:#0b7a6a"></i>CAML</a>
     <a href="#visita" data-sep="visita"><i class="ponto" style="--c:#b3261e"></i>Visitas Clínicas</a>
+    <a href="#arquivo" data-sep="arquivo">Arquivo</a>
     <a href="#estatisticas" data-sep="estatisticas">Estatísticas</a>
     <a href="#edicao" data-sep="edicao" class="so-edicao">Edição</a>
-    <a href="#definicoes" data-sep="definicoes" class="sep-def" aria-label="Definições" title="Definições">&#9881;&#xFE0E;</a>
+    <a href="#definicoes" data-sep="definicoes" class="sep-def" aria-label="Definições" title="Definições"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
   </nav>
 
   <div id="faixa-rascunho" class="faixa" hidden></div>
@@ -55,11 +57,11 @@
   </main>
 
   <nav class="nav-movel" aria-label="Navegação rápida">
-    <a href="#inicio" data-sep="inicio"><span aria-hidden="true">&#8962;</span>Início</a>
-    <a href="#calendario" data-sep="calendario"><span aria-hidden="true">&#128197;&#xFE0E;</span>Calendário</a>
-    <a href="#clinica" data-sep="clinica"><span aria-hidden="true">&#9679;</span>Sessões</a>
-    <a href="#estatisticas" data-sep="estatisticas"><span aria-hidden="true">&#9636;</span>Estatísticas</a>
-    <a href="#definicoes" data-sep="definicoes"><span aria-hidden="true">&#9881;&#xFE0E;</span>Definições</a>
+    <a href="#inicio" data-sep="inicio"><svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2h-4v-6H9v6H5a2 2 0 0 1-2-2z"/></svg><span>Início</span></a>
+    <a href="#calendario" data-sep="calendario"><svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Calendário</span></a>
+    <a href="#clinica" data-sep="clinica"><svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/></svg><span>Sessões</span></a>
+    <a href="#arquivo" data-sep="arquivo"><svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>Arquivo</span></a>
+    <a href="#definicoes" data-sep="definicoes"><svg class="ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Definições</span></a>
   </nav>
 
   <footer class="rodape">

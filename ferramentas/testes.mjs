@@ -2,7 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { feriados, gerarAno, moverExterna, conflitoMesmoDia, duplicadas, idLivre, registarRemovida, pascoa, iso, urlSegura, validarDados, fundirDados, resumoAlteracoes, sessoesDoParticipante } from '../actividades/js/regras.js';
+import {
+  feriados, gerarAno, moverExterna, conflitoMesmoDia, duplicadas, idLivre, registarRemovida,
+  pascoa, iso, urlSegura, validarDados, fundirDados, resumoAlteracoes, sessoesDoParticipante,
+  prontidaoEvento, distribuirRotacao, normalizarNome, detetarNomesSemelhantes,
+  unificarNomeParticipante, filtrarEventosSector, diferencasEvento,
+  formatarResumoSemana, formatarPedidoTema, slugSector,
+} from '../actividades/js/regras.js';
 import { gerarIcs } from '../actividades/js/ics.js';
 import { qrMatriz, qrSvg } from '../actividades/js/qr.js';
 
@@ -210,4 +216,98 @@ test('sessoesDoParticipante agrupa orador e moderador, filtra por ano e exclui c
   assert.deepEqual(r2027.todas[2].papeis, ['Orador', 'Moderador']);
   const rTodos = sessoesDoParticipante(evs, 'Ana Silva', null);
   assert.equal(rTodos.todas.length, 4);
+});
+
+test('validarDados aceita tags, resumo e equipa válidos e recusa inválidos', () => {
+  const ok = structuredClone(dados);
+  ok.eventos[0].tags = ['Cardiologia', 'Guidelines'];
+  ok.eventos[0].resumo = 'Pontos-chave educativos.';
+  ok.equipa = [{ nome: 'João Silva', grau: 'Especialista', setor: '1-D' }];
+  assert.deepEqual(validarDados(ok), []);
+
+  const mau = structuredClone(ok);
+  mau.eventos[0].tags = [123];
+  mau.eventos[0].resumo = 42;
+  mau.equipa = [{ nome: '' }];
+  const erros = validarDados(mau);
+  assert.equal(erros.length, 3);
+});
+
+test('prontidaoEvento calcula progresso e campos em falta', () => {
+  const incompleta = { id: 'c1', tipo: 'clinica', estado: 'planeada', titulo: '', oradores: [], setorResponsavel: '', local: '', ligacao: '' };
+  const p1 = prontidaoEvento(incompleta);
+  assert.equal(p1.feitos, 0);
+  assert.equal(p1.total, 4);
+  assert.equal(p1.pct, 0);
+
+  const completaExt = { id: 'e1', tipo: 'externa', estado: 'planeada', titulo: 'Tema', oradores: [{ nome: 'Ana' }], local: 'Sala A', patrocinador: 'X', declaracaoConflitos: true };
+  const p2 = prontidaoEvento(completaExt);
+  assert.equal(p2.feitos, 5);
+  assert.equal(p2.total, 5);
+  assert.equal(p2.pct, 100);
+  assert.deepEqual(p2.emFalta, []);
+});
+
+test('distribuirRotacao atribui sectores equilibradamente sem mexer nos já atribuídos', () => {
+  const evs = [
+    { id: 'c1', tipo: 'clinica', data: '2028-01-04', inicio: '12:00', fim: '13:00', estado: 'planeada', setorResponsavel: '1-D' },
+    { id: 'c2', tipo: 'clinica', data: '2028-01-11', inicio: '12:00', fim: '13:00', estado: 'planeada', setorResponsavel: '' },
+    { id: 'c3', tipo: 'clinica', data: '2028-01-18', inicio: '12:00', fim: '13:00', estado: 'planeada', setorResponsavel: '' },
+    { id: 'c4', tipo: 'clinica', data: '2028-01-25', inicio: '12:00', fim: '13:00', estado: 'planeada', setorResponsavel: '' },
+    { id: 'c5', tipo: 'clinica', data: '2028-02-01', inicio: '12:00', fim: '13:00', estado: 'cancelada', setorResponsavel: '' },
+  ];
+  const { eventos, atribuicoes } = distribuirRotacao(evs, 2028, ['1-D', '2-A', '2-C', 'UCIMI']);
+  assert.equal(atribuicoes.length, 3);
+  assert.deepEqual(atribuicoes.map((a) => a.setor), ['2-A', '2-C', 'UCIMI']);
+  assert.equal(eventos.find((e) => e.id === 'c1').setorResponsavel, '1-D');
+  assert.equal(eventos.find((e) => e.id === 'c5').setorResponsavel, '');
+});
+
+test('normalizarNome, detetarNomesSemelhantes e unificarNomeParticipante', () => {
+  assert.equal(normalizarNome('Dra. Ana   Ferreira'), 'ana ferreira');
+  assert.equal(normalizarNome('Prof. João Luís Silva'), 'joao luis silva');
+  const evs = [
+    { id: '1', tipo: 'clinica', data: '2027-01-01', inicio: '12:00', fim: '13:00', estado: 'realizada', oradores: [{ nome: 'Dr. João Silva', grau: '' }], moderador: '' },
+    { id: '2', tipo: 'clinica', data: '2027-01-08', inicio: '12:00', fim: '13:00', estado: 'realizada', oradores: [{ nome: 'Joao Silva', grau: 'Especialista' }], moderador: 'Dr. João Silva' },
+  ];
+  const grupos = detetarNomesSemelhantes(evs);
+  assert.equal(grupos.length, 1);
+  assert.equal(grupos[0].variantes.length, 2);
+  const unif = unificarNomeParticipante(evs, ['Dr. João Silva', 'Joao Silva'], 'João Silva', 'Especialista');
+  assert.equal(unif[0].oradores[0].nome, 'João Silva');
+  assert.equal(unif[0].oradores[0].grau, 'Especialista');
+  assert.equal(unif[1].moderador, 'João Silva');
+});
+
+test('filtrarEventosSector e slugSector', () => {
+  assert.equal(slugSector('Coordenação'), 'Coordenacao');
+  assert.equal(slugSector('1-D'), '1-D');
+  const apenas1D = filtrarEventosSector(dados.eventos, '1-D', false);
+  assert.ok(apenas1D.length > 0);
+  assert.ok(apenas1D.every((e) => e.setorResponsavel === '1-D' || e.enfermaria === 'Medicina 1-D'));
+  const comGerais = filtrarEventosSector(dados.eventos, '1-D', true);
+  assert.ok(comGerais.some((e) => e.tipo === 'externa'));
+  assert.ok(comGerais.some((e) => e.tipo === 'mensal'));
+  assert.ok(comGerais.every((e) => e.tipo !== 'clinica' || e.setorResponsavel === '1-D'));
+});
+
+test('diferencasEvento detecta alterações campo-a-campo', () => {
+  const a = { titulo: 'Antigo', estado: 'planeada', tags: ['Cardiologia'] };
+  const b = { titulo: 'Novo', estado: 'realizada', tags: ['Cardiologia', 'Guidelines'] };
+  const d = diferencasEvento(a, b);
+  assert.deepEqual(d.map((x) => x.chave), ['titulo', 'estado', 'tags']);
+  assert.equal(d[1].antes, 'Planeada');
+  assert.equal(d[1].depois, 'Realizada');
+});
+
+test('formatarResumoSemana e formatarPedidoTema geram texto pronto a partilhar', () => {
+  const evs = [
+    { id: 'c1', tipo: 'clinica', data: '2027-01-19', inicio: '12:00', fim: '13:00', estado: 'planeada', titulo: '', setorResponsavel: '1-D', oradores: [] },
+  ];
+  const resumo = formatarResumoSemana(evs, '2027-01-18', '2027-01-24');
+  assert.ok(resumo.includes('Agenda Formativa'));
+  assert.ok(resumo.includes('Sessão Clínica (1-D)'));
+  const pedido = formatarPedidoTema(evs[0]);
+  assert.ok(pedido.includes('tema e orador(es)'));
+  assert.ok(pedido.includes('#ev/c1'));
 });

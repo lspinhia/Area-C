@@ -62,6 +62,33 @@ export const GRAUS = [
   'Convidado(a) externo(a)',
 ];
 
+export const TAGS_TEMATICAS = [
+  'Cardiologia',
+  'Infecciologia',
+  'Pneumologia',
+  'Nefrologia',
+  'Gastrenterologia',
+  'Neurologia',
+  'Endocrinologia',
+  'Autoimunidade',
+  'Hematologia',
+  'Oncologia',
+  'Cuidados Paliativos',
+  'Geriatria',
+  'Urgência / Crítico',
+  'Guidelines',
+  'Caso Clínico',
+  'Journal Club',
+  'Qualidade / Gestão',
+];
+
+export const slugSector = (s) =>
+  String(s || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
 // --- Datas -----------------------------------------------------------------
 
 export const pad = (n) => String(n).padStart(2, '0');
@@ -397,9 +424,21 @@ export function validarDados(dados) {
     if (e.tipo === 'visita' && !ENFERMARIAS.includes(e.enfermaria)) erros.push(`${ref}: enfermaria em falta ou inválida`);
     if (e.oradores !== undefined && !Array.isArray(e.oradores)) erros.push(`${ref}: lista de oradores inválida`);
     if (e.anexos !== undefined && !Array.isArray(e.anexos)) erros.push(`${ref}: lista de anexos inválida`);
+    if (e.tags !== undefined && (!Array.isArray(e.tags) || e.tags.some((t) => typeof t !== 'string'))) erros.push(`${ref}: lista de áreas temáticas (tags) inválida`);
+    if (e.resumo !== undefined && typeof e.resumo !== 'string') erros.push(`${ref}: resumo inválido`);
     if (e.ligacao && !urlSegura(e.ligacao)) erros.push(`${ref}: ligação não permitida (só http, https ou mailto)`);
     for (const a of Array.isArray(e.anexos) ? e.anexos : []) {
       if (!a || !urlSegura(a.url)) erros.push(`${ref}: anexo com endereço não permitido`);
+    }
+  }
+  if (dados.equipa !== undefined) {
+    if (!Array.isArray(dados.equipa)) erros.push('Directório de equipa inválido.');
+    else {
+      for (const m of dados.equipa) {
+        if (!m || typeof m !== 'object' || !String(m.nome || '').trim()) erros.push('Directório de equipa: membro sem nome.');
+        else if (m.grau !== undefined && typeof m.grau !== 'string') erros.push(`Directório de equipa (${m.nome}): grau inválido.`);
+        else if (m.setor !== undefined && typeof m.setor !== 'string') erros.push(`Directório de equipa (${m.nome}): sector inválido.`);
+      }
     }
   }
   for (const c of dados.configuracao?.datasRemovidas || []) {
@@ -438,7 +477,26 @@ export function fundirDados(base, meu, deles) {
     const un = [...new Set([...(meu.configuracao?.datasRemovidas || []), ...(deles.configuracao?.datasRemovidas || [])])].sort();
     if (un.length) configuracao.datasRemovidas = un;
   }
-  return { dados: { ...deles, configuracao, eventos: [...resultado.values()].sort(ordenar), actualizado: new Date().toISOString() }, conflitos };
+  let equipa = deles.equipa;
+  if (!igual(base.equipa, meu.equipa)) {
+    const porNome = (arr) => new Map((arr || []).map((m) => [normalizarNome(m.nome), m]));
+    const eb = porNome(base.equipa);
+    const em = porNome(meu.equipa);
+    const ed = porNome(deles.equipa);
+    for (const k of new Set([...eb.keys(), ...em.keys()])) {
+      const mb = eb.get(k);
+      const mm = em.get(k);
+      const md = ed.get(k);
+      if (igual(mb, mm) || igual(mm, md)) continue;
+      if (!igual(mb, md)) conflitos.push(`equipa:${mm?.nome || mb?.nome || k}`);
+      if (mm) ed.set(k, mm);
+      else ed.delete(k);
+    }
+    equipa = [...ed.values()].sort((x, y) => String(x.nome).localeCompare(String(y.nome), 'pt-PT'));
+  }
+  const saida = { ...deles, configuracao, eventos: [...resultado.values()].sort(ordenar), actualizado: new Date().toISOString() };
+  if (equipa !== undefined) saida.equipa = equipa;
+  return { dados: saida, conflitos };
 }
 
 // Compara a versão base com o rascunho actual e devolve { adicionadas, alteradas, eliminadas, configAlterada }.
@@ -489,4 +547,226 @@ export function sessoesDoParticipante(eventos, nome, ano = null) {
     todas.push({ evento: e, papeis });
   }
   return { todas, apresentacoes, moderacoes, grau };
+}
+
+// --- Prontidão de preparação de uma sessão ----------------------------------
+export function prontidaoEvento(e) {
+  if (!e || e.estado === 'cancelada') return { feitos: 0, total: 0, pct: 0, emFalta: [] };
+  const checks = [];
+  if (e.tipo === 'visita') {
+    checks.push(['Sector (enfermaria)', !!String(e.enfermaria || '').trim()]);
+    checks.push(['Médico responsável', !!String(e.responsavel || '').trim()]);
+    checks.push(['Tema ou notas', !!(String(e.titulo || '').trim() || String(e.notas || '').trim())]);
+  } else {
+    checks.push(['Tema', !!String(e.titulo || '').trim()]);
+    checks.push(['Orador(es)', (e.oradores || []).some((o) => String(o?.nome || '').trim())]);
+    const r = responsavel(e);
+    if (r) checks.push([r.rotulo, !!r.bruto]);
+    checks.push(['Local ou ligação', !!(String(e.local || '').trim() || String(e.ligacao || '').trim())]);
+    if (e.tipo === 'externa') {
+      checks.push(['Patrocinador', !!String(e.patrocinador || '').trim()]);
+      checks.push(['Conflitos de interesse', !!e.declaracaoConflitos]);
+    }
+  }
+  const feitos = checks.filter(([, ok]) => ok).length;
+  const total = checks.length;
+  const emFalta = checks.filter(([, ok]) => !ok).map(([rot]) => rot);
+  return { feitos, total, pct: total ? Math.round((100 * feitos) / total) : 0, emFalta };
+}
+
+// --- Rotação equilibrada de sectores (Sessão Clínica) -----------------------
+export function distribuirRotacao(eventos, ano, ordem = ['1-D', '2-A', '2-C', 'UCIMI'], aPartirDe = '') {
+  const carga = new Map(ordem.map((s) => [s, 0]));
+  const anoStr = String(ano);
+  for (const e of eventos) {
+    if (e.tipo === 'clinica' && e.estado !== 'cancelada' && e.data.startsWith(`${anoStr}-`) && carga.has(e.setorResponsavel)) {
+      carga.set(e.setorResponsavel, carga.get(e.setorResponsavel) + 1);
+    }
+  }
+  const atribuicoes = [];
+  const lista = eventos.map((e) => {
+    if (e.tipo !== 'clinica' || e.estado === 'cancelada' || !e.data.startsWith(`${anoStr}-`)) return e;
+    if (aPartirDe && e.data < aPartirDe) return e;
+    if (e.setorResponsavel) return e;
+    // Escolhe o sector com menor carga; desempata pela ordem configurada.
+    let escolhido = ordem[0];
+    let menor = carga.get(escolhido) ?? 0;
+    for (const s of ordem) {
+      const c = carga.get(s) ?? 0;
+      if (c < menor) {
+        menor = c;
+        escolhido = s;
+      }
+    }
+    carga.set(escolhido, menor + 1);
+    atribuicoes.push({ id: e.id, data: e.data, setor: escolhido });
+    return { ...e, setorResponsavel: escolhido, setorOutro: '' };
+  });
+  return { eventos: lista.sort(ordenar), atribuicoes };
+}
+
+// --- Normalização e deduplicação de nomes -----------------------------------
+export function normalizarNome(nome) {
+  return String(nome || '')
+    .trim()
+    .replace(/^(?:prof\.?\s*(?:doutor(?:a)?|dra?\.?)?|dra\.?|dr\.?|enfa\.?|enf\.?)\s+/i, '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('pt-PT')
+    .replace(/\s+/g, ' ');
+}
+
+export function detetarNomesSemelhantes(eventos) {
+  const contagens = new Map();
+  const somar = (raw) => {
+    const n = String(raw || '').trim();
+    if (!n) return;
+    contagens.set(n, (contagens.get(n) || 0) + 1);
+  };
+  for (const e of eventos || []) {
+    for (const o of e.oradores || []) somar(o?.nome);
+    somar(e.moderador);
+  }
+  const grupos = new Map();
+  for (const [nome, contagem] of contagens) {
+    const norm = normalizarNome(nome);
+    const tokens = norm.split(' ').filter(Boolean);
+    const chave = tokens.length >= 2 ? `${tokens[0]} ${tokens[tokens.length - 1]}` : norm;
+    if (!chave) continue;
+    if (!grupos.has(chave)) grupos.set(chave, []);
+    grupos.get(chave).push({ nome, contagem, norm });
+  }
+  const resultado = [];
+  for (const [chave, vars] of grupos) {
+    if (vars.length < 2) continue;
+    const variantes = vars
+      .map(({ nome, contagem }) => ({ nome, contagem }))
+      .sort((a, b) => b.contagem - a.contagem || a.nome.localeCompare(b.nome, 'pt-PT'));
+    resultado.push({ chave, variantes });
+  }
+  return resultado.sort((a, b) => a.chave.localeCompare(b.chave, 'pt-PT'));
+}
+
+export function unificarNomeParticipante(eventos, variantes, destino, grauPadrao = '') {
+  const alvo = String(destino || '').trim();
+  if (!alvo) return (eventos || []).slice().sort(ordenar);
+  const conjunto = new Set((variantes || []).map((v) => String(v).trim()));
+  return (eventos || [])
+    .map((e) => {
+      let mudou = false;
+      const oradores = (e.oradores || []).map((o) => {
+        const n = String(o?.nome || '').trim();
+        if (!conjunto.has(n)) return o;
+        mudou = true;
+        return { ...o, nome: alvo, grau: o.grau || grauPadrao || '' };
+      });
+      let moderador = e.moderador;
+      if (conjunto.has(String(e.moderador || '').trim())) {
+        moderador = alvo;
+        mudou = true;
+      }
+      return mudou ? { ...e, oradores, moderador } : e;
+    })
+    .sort(ordenar);
+}
+
+// --- Filtro por sector (feeds .ics e vistas) --------------------------------
+export function filtrarEventosSector(eventos, sector, incluirGerais = true) {
+  const alvo = String(sector || '').trim();
+  if (!alvo) return (eventos || []).slice().sort(ordenar);
+  return (eventos || [])
+    .filter((e) => {
+      const r = responsavel(e);
+      if (r && (r.valor === alvo || r.bruto === alvo)) return true;
+      if (incluirGerais && (e.tipo === 'externa' || e.tipo === 'mensal')) return true;
+      return false;
+    })
+    .sort(ordenar);
+}
+
+// --- Diferenças campo-a-campo entre dois eventos ----------------------------
+const ROTULOS_CAMPOS_DIFF = {
+  data: 'Data',
+  inicio: 'Início',
+  fim: 'Fim',
+  titulo: 'Tema',
+  estado: 'Estado',
+  oradores: 'Orador(es)',
+  moderador: 'Moderador',
+  local: 'Local',
+  ligacao: 'Ligação',
+  patrocinador: 'Patrocinador',
+  declaracaoConflitos: 'Conflitos de interesse',
+  setorResponsavel: 'Sector responsável',
+  setorOutro: 'Outro sector',
+  areaResponsavel: 'Área responsável',
+  areaOutra: 'Outra área',
+  enfermaria: 'Enfermaria',
+  responsavel: 'Médico responsável',
+  tags: 'Áreas temáticas',
+  resumo: 'Pontos-chave',
+  notas: 'Notas',
+  anexos: 'Anexos',
+};
+
+function valorCampoDiff(campo, val) {
+  if (val === undefined || val === null || val === '') return '';
+  if (campo === 'estado') return ESTADOS[val] || String(val);
+  if (campo === 'declaracaoConflitos') return val ? 'Sim' : 'Não';
+  if (campo === 'oradores') return (Array.isArray(val) ? val : []).map((o) => (o?.grau ? `${o.nome} (${o.grau})` : o?.nome || '')).filter(Boolean).join(', ');
+  if (campo === 'tags') return (Array.isArray(val) ? val : []).join(', ');
+  if (campo === 'anexos') return (Array.isArray(val) ? val : []).map((a) => a?.nome || a?.url || '').filter(Boolean).join(', ');
+  return String(val);
+}
+
+export function diferencasEvento(antes, depois) {
+  const diffs = [];
+  for (const [chave, rotulo] of Object.entries(ROTULOS_CAMPOS_DIFF)) {
+    const a = valorCampoDiff(chave, antes?.[chave]);
+    const d = valorCampoDiff(chave, depois?.[chave]);
+    if (a !== d) diffs.push({ campo: rotulo, chave, antes: a || '—', depois: d || '—' });
+  }
+  return diffs;
+}
+
+// --- Kit de comunicação (WhatsApp / email) ----------------------------------
+function formatarDataPt(dataIso) {
+  return new Intl.DateTimeFormat('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' }).format(deIso(dataIso));
+}
+
+export function formatarResumoSemana(eventos, inicioIso, fimIso, baseUrl = 'https://lspinhia.github.io/Area-C/') {
+  const lista = (eventos || [])
+    .filter((e) => e.data >= inicioIso && e.data <= fimIso && e.estado !== 'cancelada')
+    .sort(ordenar);
+  const cab = `*Agenda Formativa — Área C (Medicina Interna)*\n${formatarDataPt(inicioIso)} a ${formatarDataPt(fimIso)}`;
+  if (!lista.length) return `${cab}\n\nSem actividades agendadas neste período.\n${baseUrl}`;
+  const blocos = lista.map((e) => {
+    const r = responsavel(e);
+    const orads = (e.oradores || []).map((o) => o.nome).filter(Boolean).join(', ');
+    return [
+      `• *${formatarDataPt(e.data)}, ${e.inicio}–${e.fim}*`,
+      `  ${TIPOS[e.tipo]?.curto || e.tipo}${r?.valor ? ` (${r.valor})` : ''}${e.titulo ? `: ${e.titulo}` : ''}`,
+      orads ? `  Orador(es): ${orads}` : null,
+      e.local ? `  Local: ${e.local}` : null,
+      e.ligacao && urlSegura(e.ligacao) ? `  Link: ${e.ligacao}` : null,
+    ].filter(Boolean).join('\n');
+  });
+  return `${cab}\n\n${blocos.join('\n\n')}\n\nCalendário completo: ${baseUrl}`;
+}
+
+export function formatarPedidoTema(e, baseUrl = 'https://lspinhia.github.io/Area-C/') {
+  const r = responsavel(e);
+  const resp = r?.valor ? ` (${r.rotulo}: ${r.valor})` : '';
+  const falta = [];
+  if (!String(e.titulo || '').trim()) falta.push('tema');
+  if (!(e.oradores || []).some((o) => String(o?.nome || '').trim())) falta.push('orador(es)');
+  if (e.tipo === 'externa' && !String(e.patrocinador || '').trim()) falta.push('patrocinador');
+  const pedido = falta.length ? falta.join(' e ') : 'confirmação dos detalhes';
+  return [
+    `Bom dia!`,
+    `Para preparação da *${TIPOS[e.tipo]?.nome || e.tipo}* de *${formatarDataPt(e.data)}, ${e.inicio}–${e.fim}*${resp}, solicitamos por favor a indicação de: *${pedido}*.`,
+    e.local ? `Local previsto: ${e.local}` : null,
+    `Detalhes da sessão: ${baseUrl}#ev/${encodeURIComponent(e.id)}`,
+    `Obrigado!`,
+  ].filter(Boolean).join('\n');
 }

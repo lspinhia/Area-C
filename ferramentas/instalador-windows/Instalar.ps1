@@ -1,12 +1,13 @@
-# Instala as Actividades Formativas e Científicas (Medicina Interna, Área C) neste computador:
-#  - copia a aplicação para C:\Apps\Actividades Área C
+﻿# Instala as Actividades Formativas e Científicas (Medicina Interna, Área C) neste computador:
+#  - copia a aplicação para %LOCALAPPDATA%\Actividades Área C
 #  - cria atalhos com o ícone no Ambiente de trabalho e no menu Iniciar
 #  - cria o desinstalador na pasta de instalação
 # Não precisa de direitos de administrador. Não altera mais nada no sistema.
 $ErrorActionPreference = 'Stop'
 $origem   = $PSScriptRoot
 $nome     = 'Actividades Área C'
-$destino  = 'C:\Apps\' + $nome
+$destino  = Join-Path $env:LOCALAPPDATA $nome
+$antigo   = 'C:\Apps\' + $nome
 $html     = 'Actividades-Formativas-e-Cientificas.html'
 $icone    = 'icone.ico'
 
@@ -22,6 +23,9 @@ try {
 
     $jaExiste = Test-Path -LiteralPath $destino
     if ($jaExiste) { Dizer 'Já existe uma instalação: vai ser actualizada.' }
+    if (Test-Path -LiteralPath $antigo) {
+        Dizer ('Nota: foi encontrada uma instalação anterior em ' + $antigo + '. Pode removê-la executando o Desinstalar.bat dessa pasta.')
+    }
     Dizer ("A copiar para: " + $destino)
     New-Item -ItemType Directory -Force -Path $destino | Out-Null
     Copy-Item -LiteralPath (Join-Path $origem $html)   -Destination (Join-Path $destino $html)   -Force

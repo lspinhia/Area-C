@@ -7,7 +7,7 @@ import {
   pascoa, iso, urlSegura, validarDados, fundirDados, resumoAlteracoes, sessoesDoParticipante,
   prontidaoEvento, distribuirRotacao, normalizarNome, detetarNomesSemelhantes,
   unificarNomeParticipante, filtrarEventosSector, diferencasEvento,
-  formatarResumoSemana, formatarPedidoTema, slugSector,
+  formatarResumoSemana, formatarPedidoTema, slugSector, correspondePesquisa, dataIsoValida, horaValida,
 } from '../actividades/js/regras.js';
 import { gerarIcs } from '../actividades/js/ics.js';
 import { qrMatriz, qrSvg } from '../actividades/js/qr.js';
@@ -196,7 +196,7 @@ test('qrMatriz e qrSvg geram QR ISO válido para URLs da aplicação', () => {
   assert.ok(svg.startsWith('<svg class="qr-svg"'));
   assert.ok(svg.includes('viewBox="0 0 37 37"'));
   assert.ok(svg.includes('aria-label="Teste QR"'));
-  assert.throws(() => qrMatriz('x'.repeat(120)), /demasiado longo/);
+  assert.throws(() => qrMatriz('x'.repeat(280)), /demasiado longo/);
 });
 
 test('sessoesDoParticipante agrupa orador e moderador, filtra por ano e exclui canceladas', () => {
@@ -310,4 +310,111 @@ test('formatarResumoSemana e formatarPedidoTema geram texto pronto a partilhar',
   const pedido = formatarPedidoTema(evs[0]);
   assert.ok(pedido.includes('tema e orador(es)'));
   assert.ok(pedido.includes('#ev/c1'));
+});
+
+test('gerarAno não falha quando ajuste por feriado cai em período de pausa', () => {
+  // Em Março de 2027, a última sexta é 2027-03-26 (Sexta-feira Santa) e recua para 2027-03-19.
+  const cfg = {
+    ...dados.configuracao,
+    datasRemovidas: [],
+    pausas: [{ inicio: '2027-03-18', fim: '2027-03-20', nome: 'Pausa teste' }],
+  };
+  const { novas, avisos } = gerarAno(2027, cfg, []);
+  assert.ok(!novas.some((e) => e.tipo === 'mensal' && e.data.startsWith('2027-03-')));
+  assert.ok(avisos.some((a) => a.includes('2027-03') && a.includes('pausa')));
+});
+
+test('validarDados recusa datas/horas impossíveis, oradores inválidos e pausas inválidas', () => {
+  assert.equal(dataIsoValida('2027-02-28'), true);
+  assert.equal(dataIsoValida('2027-02-31'), false);
+  assert.equal(horaValida('12:30'), true);
+  assert.equal(horaValida('25:99'), false);
+  const mau = structuredClone(dados);
+  mau.eventos[0].data = '2027-02-31';
+  mau.eventos[0].inicio = '25:99';
+  mau.eventos[1].oradores = ['texto-em-vez-de-objecto'];
+  mau.configuracao.pausas = [{ inicio: '2027-08-20', fim: '2027-08-10', nome: 'Invertida' }];
+  mau.configuracao.feriadosAdicionais = [{ data: '2027-13-01', nome: 'Inválido' }];
+  const erros = validarDados(mau);
+  assert.ok(erros.some((e) => e.includes('data inválida')));
+  assert.ok(erros.some((e) => e.includes('hora inválida')));
+  assert.ok(erros.some((e) => e.includes('orador inválida')));
+  assert.ok(erros.some((e) => e.includes('fim anterior ao início')));
+  assert.ok(erros.some((e) => e.includes('feriado adicional inválido')));
+});
+
+test('resumoAlteracoes detecta alterações apenas no directório de equipa', () => {
+  const base = structuredClone(dados);
+  const actual = structuredClone(dados);
+  actual.equipa = [{ nome: 'Dra. Maria Costa', grau: 'Especialista', setor: '1-D' }];
+  const r = resumoAlteracoes(base, actual);
+  assert.equal(r.equipaAlterada, true);
+  assert.equal(r.configAlterada, false);
+  assert.equal(r.adicionadas.length + r.alteradas.length + r.eliminadas.length, 0);
+});
+
+test('moverExterna ignora clínica cancelada na data alvo e não duplica', () => {
+  const ext = dados.eventos.find((e) => e.tipo === 'externa');
+  const alvo = dados.eventos.find((e) => e.tipo === 'clinica' && e.data > ext.data);
+  const comCanc = [
+    ...dados.eventos,
+    { ...alvo, id: 'clinica-canc-extra', estado: 'cancelada', setorResponsavel: 'UCIMI' },
+  ];
+  const res = moverExterna(comCanc, ext.id, alvo.data, dados.configuracao);
+  assert.deepEqual(duplicadas(res), []);
+  const naAntiga = res.find((e) => e.tipo === 'clinica' && e.data === ext.data && e.estado !== 'cancelada');
+  assert.equal(naAntiga?.setorResponsavel, alvo.setorResponsavel);
+});
+
+test('correspondePesquisa é insensível a acentos e ignora nomes de chaves JSON', () => {
+  const ev = {
+    id: 'clinica-2027-03-16',
+    tipo: 'clinica',
+    data: '2027-03-16',
+    inicio: '12:00',
+    fim: '13:00',
+    estado: 'planeada',
+    titulo: 'Insuficiência Cardíaca',
+    oradores: [{ nome: 'João Silva', grau: 'Especialista' }],
+    setorResponsavel: 'Coordenação',
+  };
+  assert.equal(correspondePesquisa(ev, 'insuficiencia cardiaca'), true);
+  assert.equal(correspondePesquisa(ev, 'joao coordenacao'), true);
+  assert.equal(correspondePesquisa(ev, 'sessao clinica'), true);
+  assert.equal(correspondePesquisa(ev, 'oradores'), false);
+  assert.equal(correspondePesquisa(ev, 'setorResponsavel'), false);
+});
+
+test('qrMatriz suporta versões 6 a 10 (até 271 bytes) com BCH de versão', () => {
+  const casos = [
+    [120, 6, 41],
+    [145, 7, 45],
+    [180, 8, 49],
+    [220, 9, 53],
+    [271, 10, 57],
+  ];
+  for (const [len, vEsp, tamEsp] of casos) {
+    const m = qrMatriz('a'.repeat(len));
+    assert.equal(m.versao, vEsp, `len=${len}`);
+    assert.equal(m.tamanho, tamEsp, `len=${len}`);
+    assert.equal(m.modulos[4 * m.versao + 9][8], 1, `dark module v${vEsp}`);
+    for (const [r, c] of [[0, 0], [0, tamEsp - 7], [tamEsp - 7, 0]]) {
+      assert.equal(m.modulos[r][c], 1);
+      assert.equal(m.modulos[r + 3][c + 3], 1);
+      assert.equal(m.modulos[r + 1][c + 1], 0);
+    }
+  }
+  // Verificar bits de versão v7 (0x07c94) e v10 (0x0a4d3)
+  const m7 = qrMatriz('a'.repeat(145));
+  for (let k = 0; k < 18; k++) {
+    const bit = (0x07c94 >>> k) & 1;
+    assert.equal(m7.modulos[m7.tamanho - 11 + (k % 3)][Math.floor(k / 3)], bit);
+    assert.equal(m7.modulos[Math.floor(k / 3)][m7.tamanho - 11 + (k % 3)], bit);
+  }
+  const m10 = qrMatriz('a'.repeat(271));
+  for (let k = 0; k < 18; k++) {
+    const bit = (0x0a4d3 >>> k) & 1;
+    assert.equal(m10.modulos[m10.tamanho - 11 + (k % 3)][Math.floor(k / 3)], bit);
+    assert.equal(m10.modulos[Math.floor(k / 3)][m10.tamanho - 11 + (k % 3)], bit);
+  }
 });

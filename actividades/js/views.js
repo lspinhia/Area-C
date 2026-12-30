@@ -1,7 +1,7 @@
 // Vistas principais da aplicação: Início, Calendário, Tipos, Arquivo Científico, Estatísticas, Edição, Definições e Modo Ecrã (Kiosk).
 import {
   TIPOS, ENFERMARIAS, SETORES, ESTADOS, TAGS_TEMATICAS, responsavel, iso, deIso, somarDias, pad,
-  resumoAlteracoes, diferencasEvento, ordenar, urlSegura, slugSector,
+  resumoAlteracoes, diferencasEvento, ordenar, urlSegura, slugSector, correspondePesquisa,
 } from './regras.js';
 import { tituloEvento } from './ics.js';
 import { qrSvg } from './qr.js';
@@ -12,7 +12,7 @@ import {
   inicioSemana, contagem, itemLista, oradoresTexto, respTexto, nomeCurto, estiloResp, linhaResp,
   cor, etiquetaEstado, eDoMeuSector, textoContagemDias, estadoEmDireto, etiquetaProntidao,
   haRascunho, eventosFiltrados, eventosDoMesSemDuplicar, urlIcs, urlIcsSector, urlManual, BASE_PUBLICA,
-  TIPOS_SESSAO, CHAVE_BASE, TEMAS, ESQUEMAS, FONTES, aparencia, modoEfectivo, fonteInstalada,
+  TIPOS_SESSAO, CHAVE_BASE, TEMAS, ESQUEMAS, FONTES, aparencia, modoEfectivo, fonteInstalada, iconeAppUrl,
 } from './state.js';
 import { configGithub } from './github.js';
 
@@ -166,13 +166,20 @@ export function renderInicio() {
           <h3>Alertas (${al.length})</h3>
           ${appState.edicao && passadasPlaneadas ? `<button type="button" class="btn btn-mini" data-abrir-fechar-passadas>${icone('check', 13)}Fechar passadas (${passadasPlaneadas})</button>` : ''}
         </div>
-        ${al.length ? `<ul class="lista alertas">${al.slice(0, 14).map((a) => `<li class="${a.info ? 'info' : ''} ${a.e ? 'clicavel' : ''}" ${a.e ? `data-ev="${esc(a.e.id)}" tabindex="0" role="button"` : ''}>${a.info ? icone('info', 15, 'ico-alerta info') : icone('alert', 15, 'ico-alerta') }<span>${esc(a.t)}</span></li>`).join('')}</ul>${al.length > 14 ? `<p class="vazio">E mais ${al.length - 14}.</p>` : ''}` : '<p class="vazio">Sem alertas.</p>'}
+        ${al.length ? `<ul class="lista alertas">${al.slice(0, 14).map((a) => {
+          const acaoAttr = a.fecharPassadas && appState.edicao
+            ? 'data-abrir-fechar-passadas tabindex="0" role="button"'
+            : a.e
+              ? `data-ev="${esc(a.e.id)}" tabindex="0" role="button"`
+              : '';
+          return `<li class="${a.info ? 'info' : ''} ${acaoAttr ? 'clicavel' : ''}" ${acaoAttr}>${a.info ? icone('info', 15, 'ico-alerta info') : icone('alert', 15, 'ico-alerta')}<span>${esc(a.t)}</span></li>`;
+        }).join('')}</ul>${al.length > 14 ? `<p class="vazio">E mais ${al.length - 14}.</p>` : ''}` : '<p class="vazio">Sem alertas.</p>'}
       </section>
       <section class="cartao"><h3>Por tipo de actividade em ${ano}</h3>
         <table><thead><tr><th>Tipo</th><th class="num">Previstas</th><th class="num">Realizadas</th></tr></thead><tbody>
         ${TIPOS_SESSAO.map((t) => {
           const ct = contagem(doAno.filter((e) => e.tipo === t));
-          return `<tr class="clicavel" data-ir="${t}"><td><i class="ponto" style="--c:${TIPOS[t].cor}"></i>${esc(TIPOS[t].curto)}</td><td class="num">${ct.total - ct.cancelada}</td><td class="num">${ct.realizada}</td></tr>`;
+          return `<tr class="clicavel" data-ir="${t}" tabindex="0" role="button"><td><i class="ponto" style="--c:${TIPOS[t].cor}"></i>${esc(TIPOS[t].curto)}</td><td class="num">${ct.total - ct.cancelada}</td><td class="num">${ct.realizada}</td></tr>`;
         }).join('')}
         </tbody></table>
       </section>
@@ -232,7 +239,9 @@ function vistaMes(movel) {
     html += `<div class="dia ${fora ? 'fora' : ''} ${f && !f.facultativo ? 'feriado' : ''} ${s === hoje ? 'hoje' : ''} ${sel}" data-drop-data="${s}" ${movel ? `data-dia="${s}" tabindex="0" role="button" aria-label="${esc(fmtLonga(s))}"` : ''}>
       <div class="dia-topo"><span class="num-dia">${dia.getDate()}</span>${btnAdd}</div>
       ${f ? `<span class="nome-feriado">${esc(f.nome.replace(/ \(.*\)/, ''))}</span>` : ''}
-      ${(porDia.get(s) || []).map((e) => `<button class="evento-chip ${e.estado === 'cancelada' ? 'cancelado' : ''} ${eDoMeuSector(e) ? 'meu-sector-destaque' : ''} ${appState.edicao && !movel ? 'arrastavel' : ''}" ${appState.edicao && !movel ? `draggable="true" data-drag-id="${esc(e.id)}"` : ''} style="--c:${cor(e)}" data-ev="${esc(e.id)}" title="${esc(tituloEvento(e))}">${esc(e.inicio)} ${esc(nomeCurto(e))}${linhaResp(e)}</button>`).join('')}
+      ${(porDia.get(s) || []).map((e) => movel
+        ? `<span class="evento-chip ${e.estado === 'cancelada' ? 'cancelado' : ''} ${eDoMeuSector(e) ? 'meu-sector-destaque' : ''}" style="--c:${cor(e)}" aria-hidden="true"></span>`
+        : `<button class="evento-chip ${e.estado === 'cancelada' ? 'cancelado' : ''} ${eDoMeuSector(e) ? 'meu-sector-destaque' : ''} ${appState.edicao ? 'arrastavel' : ''}" ${appState.edicao ? `draggable="true" data-drag-id="${esc(e.id)}"` : ''} style="--c:${cor(e)}" data-ev="${esc(e.id)}" title="${esc(tituloEvento(e))}">${esc(e.inicio)} ${esc(nomeCurto(e))}${linhaResp(e)}</button>`).join('')}
     </div>`;
     dia = somarDias(dia, 1);
   }
@@ -358,12 +367,12 @@ export function renderTipo(tipo) {
   const doAnoTodos = appState.dados.eventos.filter((e) => e.tipo === tipo && e.data.startsWith(String(vista.ano)));
   const doAno = vista.resp.size ? doAnoTodos.filter((e) => vista.resp.has(responsavel(e)?.bruto)) : doAnoTodos;
   const c = contagem(doAno);
-  const q = vista.pesquisa.toLowerCase();
+  const q = vista.pesquisa.trim();
   const lista = doAno.filter(
     (e) =>
       (!vista.estado || e.estado === vista.estado) &&
       (!vista.tag || (e.tags || []).includes(vista.tag)) &&
-      (!q || JSON.stringify([e.titulo, e.oradores, e.moderador, e.patrocinador, e.responsavel, respTexto(e), e.tags, e.resumo, e.notas]).toLowerCase().includes(q)),
+      (!q || correspondePesquisa(e, q)),
   );
   const mobileSwitcher = `<div class="mobile-tipo-nav" role="tablist" aria-label="Tipos de sessão">${TIPOS_SESSAO.map(
     (k) => `<a href="#${k}" role="tab" aria-selected="${k === tipo}" class="${k === tipo ? 'sel' : ''}"><i class="ponto" style="--c:${TIPOS[k].cor}"></i>${esc(TIPOS[k].curto)}</a>`,
@@ -417,12 +426,12 @@ export function renderTipo(tipo) {
       <input type="search" placeholder="Pesquisar tema, orador…" value="${esc(vista.pesquisa)}" data-campo-vista="pesquisa" aria-label="Pesquisar">
     </div>
     <div class="cartao tabela-envolvente">
-      ${lista.length ? `<table><thead><tr><th>Data</th><th>Hora</th><th>Tema</th><th>Orador(es)</th>${colExtra.map((h, i) => `<th class="${tipo !== 'externa' && tipo !== 'visita' && !responsavel({ tipo }) && i === 0 ? 'ocultar-movel' : responsavel({ tipo }) && i === 1 ? 'ocultar-movel' : ''}">${h}</th>`).join('')}<th>Estado</th>${appState.edicao ? '<th></th>' : ''}</tr></thead><tbody>
-        ${lista.map((e) => `<tr class="clicavel" data-ev="${esc(e.id)}" style="${estiloResp(e)}">
+      ${lista.length ? `<table><thead><tr><th>Data</th><th>Hora</th><th>Tema</th>${tipo !== 'visita' ? '<th>Orador(es)</th>' : ''}${colExtra.map((h, i) => `<th class="${tipo !== 'externa' && tipo !== 'visita' && !responsavel({ tipo }) && i === 0 ? 'ocultar-movel' : responsavel({ tipo }) && i === 1 ? 'ocultar-movel' : ''}">${h}</th>`).join('')}<th>Estado</th>${appState.edicao ? '<th></th>' : ''}</tr></thead><tbody>
+        ${lista.map((e) => `<tr class="clicavel" data-ev="${esc(e.id)}" tabindex="0" role="button" style="${estiloResp(e)}">
           <td style="white-space:nowrap">${esc(fmtCurta(e.data))}</td>
           <td>${esc(e.inicio)}</td>
           <td>${esc(e.titulo) || '<span class="vazio">—</span>'}${etiquetaProntidao(e) ? ' ' + etiquetaProntidao(e) : ''}${(e.tags || []).length ? `<div class="tags-mini">${e.tags.slice(0, 3).map((tg) => `<span>${esc(tg)}</span>`).join('')}</div>` : ''}</td>
-          <td>${esc(oradoresTexto(e)) || '<span class="vazio">—</span>'}</td>
+          ${tipo !== 'visita' ? `<td>${esc(oradoresTexto(e)) || '<span class="vazio">—</span>'}</td>` : ''}
           ${celExtra(e)}
           <td>${etiquetaEstado(e)}</td>
           ${appState.edicao ? `<td class="td-acc"><button type="button" class="btn-icone" data-edicao-rapida="${esc(e.id)}" title="Edição rápida" aria-label="Edição rápida">${icone('edit', 14)}</button></td>` : ''}
@@ -433,7 +442,7 @@ export function renderTipo(tipo) {
 
 // --- Arquivo Científico -------------------------------------------------------
 export function renderArquivo() {
-  const q = vista.arquivoQ.trim().toLowerCase();
+  const q = vista.arquivoQ.trim();
   const comConteudo = appState.dados.eventos.filter(
     (e) => e.estado !== 'cancelada' && (e.titulo || e.resumo || (e.tags || []).length || (e.anexos || []).length),
   );
@@ -441,7 +450,7 @@ export function renderArquivo() {
     .filter((e) => {
       if (vista.arquivoAno && !e.data.startsWith(String(vista.arquivoAno))) return false;
       if (vista.arquivoTag && !(e.tags || []).includes(vista.arquivoTag)) return false;
-      if (q && !JSON.stringify([e.titulo, e.oradores, e.moderador, e.tags, e.resumo, e.anexos, e.notas, TIPOS[e.tipo].nome]).toLowerCase().includes(q)) return false;
+      if (q && !correspondePesquisa(e, q)) return false;
       return true;
     })
     .sort((a, b) => b.data.localeCompare(a.data));
@@ -521,11 +530,13 @@ export function renderEstatisticas() {
   }
   meses.forEach((m, i) => {
     let y = H - mB;
+    const totalMes = m.reduce((a, b) => a + b, 0);
+    const nomeCompleto = nomeMes(ano, i);
     m.forEach((v, j) => {
       if (!v) return;
       const h = v * escala;
       y -= h;
-      svg += `<rect class="clicavel" data-estat-mes="${i}" x="${mL + i * larg + larg * 0.18}" y="${y}" width="${larg * 0.64}" height="${h - 1}" fill="${TIPOS[TIPOS_SESSAO[j]].cor}" rx="2"><title>${TIPOS[TIPOS_SESSAO[j]].curto}: ${v} (clique para ver a lista)</title></rect>`;
+      svg += `<rect class="clicavel" data-estat-mes="${i}" tabindex="0" role="button" aria-label="${esc(nomeCompleto)}: ${totalMes} actividade(s)" x="${mL + i * larg + larg * 0.18}" y="${y}" width="${larg * 0.64}" height="${h - 1}" fill="${TIPOS[TIPOS_SESSAO[j]].cor}" rx="2"><title>${TIPOS[TIPOS_SESSAO[j]].curto}: ${v} (clique para ver a lista)</title></rect>`;
     });
     const nome = new Intl.DateTimeFormat('pt-PT', { month: 'short' }).format(new Date(ano, i, 1)).replace('.', '');
     svg += `<text x="${mL + i * larg + larg / 2}" y="${H - 6}" text-anchor="middle">${nome}</text>`;
@@ -612,7 +623,7 @@ export function renderEstatisticas() {
       <section class="cartao grafico" style="grid-column:1/-1"><h3>Actividades previstas por mês</h3>${svg}${legenda()}</section>
       <section class="cartao"><h3>Rotação por sector (Sessão Clínica)</h3><p style="margin-top:0;color:var(--suave);font-size:.9rem">${esc(rotacaoMsg)}</p>${barrasH(new Map(setoresRotacao), 'setor')}</section>
       <section class="cartao"><h3>Cobertura por área temática (tags)</h3>${barrasH(tagsMapa, 'tag')}</section>
-      <section class="cartao"><h3>Sessões por orador</h3>${barrasH(oradores, 'orador')}</section>
+      <section class="cartao"><h3>Sessões por orador</h3><p style="margin-top:0;color:var(--suave);font-size:.82rem">Clique num nome para ver todas as participações (como orador e moderador).</p>${barrasH(oradores, 'orador')}</section>
       <section class="cartao"><h3>Intervenções por grau do orador</h3>${barrasH(graus, '')}</section>
       <section class="cartao"><h3>Sessões externas por patrocinador</h3>${barrasH(patrocinadores, 'patrocinador')}</section>
       <section class="cartao"><h3>Sessões clínicas por sector responsável</h3>${barrasH(setores, 'setor')}</section>
@@ -639,8 +650,8 @@ export function renderEdicao() {
   const passadasPlaneadas = appState.dados.eventos.filter((e) => e.estado === 'planeada' && e.data < hojeIso()).length;
 
   const htmlDiff = diff
-    ? totalDiff || diff.configAlterada
-      ? `<p style="margin:8px 0 4px;font-size:.9rem"><b>+${diff.adicionadas.length}</b> nova(s) · <b>~${diff.alteradas.length}</b> alterada(s) · <b>-${diff.eliminadas.length}</b> eliminada(s)${diff.configAlterada ? ' · configuração alterada' : ''}</p>
+    ? totalDiff || diff.configAlterada || diff.equipaAlterada
+      ? `<p style="margin:8px 0 4px;font-size:.9rem"><b>+${diff.adicionadas.length}</b> nova(s) · <b>~${diff.alteradas.length}</b> alterada(s) · <b>-${diff.eliminadas.length}</b> eliminada(s)${diff.configAlterada ? ' · configuração alterada' : ''}${diff.equipaAlterada ? ' · directório de equipa alterado' : ''}</p>
          <ul class="diff-lista">
            ${diff.adicionadas.slice(0, 12).map((e) => `<li class="clicavel" data-ev="${esc(e.id)}"><span class="diff-tag add">+ Nova</span><span>${esc(fmtCurta(e.data))} · ${esc(tituloEvento(e))}</span></li>`).join('')}
            ${diff.alteradas.slice(0, 12).map((e) => {
@@ -684,7 +695,8 @@ export function renderEdicao() {
           <label>Ramo<input name="ramo" value="${esc(g.ramo)}"></label>
           <label class="largo">Ficheiro<input name="caminho" value="${esc(g.caminho)}"></label>
           <label class="largo">Nota de publicação (opcional)<input name="nota" placeholder="Ex.: Programa de Março actualizado"></label>
-          <label class="largo">Token de acesso pessoal<input name="token" type="password" autocomplete="off" value="${esc(g.token)}" placeholder="github_pat_…"></label>
+          <label class="largo">Token de acesso pessoal<input name="token" type="password" autocomplete="off" value="" placeholder="${g.token ? 'Token guardado (deixe em branco para manter)' : 'github_pat_…'}"></label>
+          ${g.token ? `<p class="largo" style="margin:-6px 0 0;font-size:.8rem;color:var(--ok)">${g.lembrar ? 'Token guardado neste dispositivo.' : 'Token activo nesta sessão (apaga-se ao fechar o navegador).'}</p>` : ''}
           <label class="linha largo"><input type="checkbox" name="lembrar" ${g.lembrar ? 'checked' : ''}> Lembrar o token neste dispositivo (não use em computadores partilhados)</label>
           <div class="largo" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
             <button type="button" class="ligacao-btn" data-esquecer-token>Esquecer o token</button>
@@ -705,6 +717,37 @@ export function renderEdicao() {
       <section class="cartao"><h3>Gerar sessões periódicas</h3>
         <p>Cria as sessões clínicas (terças-feiras), externas (2.ª terça-feira) e mensais (última sexta-feira) de um ano, excluindo feriados nacionais, o 13 de Junho e os períodos de pausa. Não duplica sessões já existentes.</p>
         <div class="barra"><input type="number" min="2000" max="2100" value="${Math.max(...anos()) + (appState.dados.eventos.some((e) => e.data.startsWith(String(Math.max(...anos())))) ? 1 : 0)}" data-ano-gerar style="width:110px" aria-label="Ano a gerar"><button class="btn" data-gerar>Gerar</button></div>
+        ${(cfg.datasRemovidas || []).length ? `
+          <details class="removidas-detalhe">
+            <summary>Datas excluídas da geração automática (${cfg.datasRemovidas.length})</summary>
+            <p class="vazio" style="margin:6px 0">Sessões apagadas ou movidas ficam aqui para não voltarem a ser criadas ao regerar um ano.</p>
+            <ul class="lista" style="max-height:170px;overflow-y:auto">
+              ${cfg.datasRemovidas.slice().sort().map((ent) => {
+                const [tp, dt] = ent.split('|');
+                return `<li style="padding:4px 0;display:flex;align-items:center;gap:8px;font-size:.86rem"><span><b>${esc(TIPOS[tp]?.curto || tp)}</b> · ${esc(fmtCurta(dt))}</span><span style="flex:1"></span><button type="button" class="btn btn-mini" data-restaurar-removida="${esc(ent)}">Permitir regerar</button></li>`;
+              }).join('')}
+            </ul>
+            <div class="barra" style="margin:8px 0 0"><button type="button" class="btn btn-mini btn-perigo" data-limpar-removidas>Limpar todas</button></div>
+          </details>` : ''}
+      </section>
+      <section class="cartao" style="grid-column:1/-1"><h3>Horários e locais por defeito</h3>
+        <p>Aplicam-se automaticamente ao criar novas actividades e ao gerar sessões periódicas de anos futuros.</p>
+        <form data-form-defaults>
+          <div class="defaults-grelha">
+            <div class="defaults-cab"><span>Tipo</span><span>Início</span><span>Fim</span><span>Local por defeito</span></div>
+            ${TIPOS_SESSAO.map((t) => {
+              const h = cfg.horarios?.[t] || { inicio: '12:00', fim: '13:00' };
+              const loc = cfg.localPorDefeito?.[t] || '';
+              return `<div class="defaults-linha">
+                <span class="defaults-tipo"><i class="ponto" style="--c:${TIPOS[t].cor}"></i>${esc(TIPOS[t].curto)}</span>
+                <input type="time" name="ini-${t}" value="${esc(h.inicio)}" required aria-label="Início ${esc(TIPOS[t].curto)}">
+                <input type="time" name="fim-${t}" value="${esc(h.fim)}" required aria-label="Fim ${esc(TIPOS[t].curto)}">
+                <input type="text" name="loc-${t}" value="${esc(loc)}" placeholder="Local predefinido (opcional)" aria-label="Local ${esc(TIPOS[t].curto)}">
+              </div>`;
+            }).join('')}
+          </div>
+          <div class="accoes" style="justify-content:flex-start;margin-top:12px"><button type="submit" class="btn btn-primario">Guardar predefinições</button></div>
+        </form>
       </section>
       <section class="cartao"><h3>Períodos de pausa</h3>
         <p>Intervalos sem sessões periódicas (por exemplo, férias de Verão). Aplica-se às gerações futuras; as sessões já criadas nesse período podem ser canceladas em bloco.</p>
@@ -884,7 +927,7 @@ export function renderKiosk() {
     <div class="kiosk-ecra">
       <header class="kiosk-topo">
         <div class="kiosk-marca">
-          <img src="icons/icone-192.png" alt="Área Cool" width="52" height="52">
+          <img src="${esc(iconeAppUrl())}" alt="Área Cool" width="52" height="52">
           <div>
             <h1>Actividades Formativas e Científicas</h1>
             <p>Medicina Interna · Área C · ULS Santa Maria</p>
@@ -892,9 +935,12 @@ export function renderKiosk() {
         </div>
         <div class="kiosk-relogio">
           <b>${esc(horaStr)}</b>
-          <span class="cap">${esc(dataStr)}</span>
+          <span class="cap">${esc(dataStr)}${appState.kioskActualizadoEm ? ` · act. ${esc(appState.kioskActualizadoEm)}` : ''}</span>
         </div>
-        <button type="button" class="btn btn-claro" data-sair-kiosk title="Sair (Esc)">${icone('x', 16)}Sair</button>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button type="button" class="btn btn-claro" data-kiosk-fullscreen title="Alternar ecrã inteiro">${document.fullscreenElement ? 'Sair ecrã inteiro' : 'Ecrã inteiro'}</button>
+          <button type="button" class="btn btn-claro" data-sair-kiosk title="Sair (Esc)">${icone('x', 16)}Sair</button>
+        </div>
       </header>
       <div class="kiosk-corpo">
         ${proxima ? `

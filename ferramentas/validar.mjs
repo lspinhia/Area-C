@@ -16,6 +16,14 @@ if (!/^\d{4}-\d{2}-\d{2}$/.test(dataVersao || '') || Number.isNaN(Date.parse(dat
   erros.push(`DATA_VERSAO inválida ou no futuro: ${dataVersao}`);
 }
 if (!versaoApp || versaoApp !== versaoSw) erros.push(`Versões diferentes: app.js=${versaoApp}, sw.js=${versaoSw}`);
+// As versões dos manifestos da aplicação nativa (Tauri) devem coincidir com VERSAO_APP
+const pkgApp = JSON.parse(readFileSync(new URL('../aplicacao/package.json', import.meta.url), 'utf8'));
+const tauriConf = JSON.parse(readFileSync(new URL('../aplicacao/src-tauri/tauri.conf.json', import.meta.url), 'utf8'));
+const cargoToml = readFileSync(new URL('../aplicacao/src-tauri/Cargo.toml', import.meta.url), 'utf8');
+const cargoVersao = cargoToml.match(/^version = "([^"]+)"/m)?.[1];
+if (pkgApp.version !== versaoApp) erros.push(`Versões diferentes: app.js=${versaoApp}, aplicacao/package.json=${pkgApp.version}`);
+if (tauriConf.version !== versaoApp) erros.push(`Versões diferentes: app.js=${versaoApp}, tauri.conf.json=${tauriConf.version}`);
+if (cargoVersao !== versaoApp) erros.push(`Versões diferentes: app.js=${versaoApp}, Cargo.toml=${cargoVersao}`);
 // A política de segurança (CSP) autoriza o script inline do index.html por hash: tem de coincidir
 const html = readFileSync(new URL('../actividades/index.html', import.meta.url), 'utf8');
 const inline = html.match(/<script>([\s\S]*?)<\/script>/)?.[1];

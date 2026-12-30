@@ -307,9 +307,14 @@ h1, h2, h3 { font-family: var(--fonte-titulos, inherit); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip small { color: var(--suave); }
 @page { size: A4 landscape; margin: 12mm 10mm 14mm; @bottom-center { content: "Página " counter(page) " de " counter(pages); font: 8pt sans-serif; color: #555; } }
+@page paisagem { size: A4 landscape; margin: 12mm 10mm 14mm; @bottom-center { content: "Página " counter(page) " de " counter(pages); font: 8pt sans-serif; color: #555; } }
+@page retrato { size: A4 portrait; margin: 14mm 12mm 16mm; @bottom-center { content: "Página " counter(page) " de " counter(pages); font: 8pt sans-serif; color: #555; } }
 @media print {
+  :root[data-a-imprimir="1"] { color-scheme: light; }
   body.a-imprimir > *:not(#impressao) { display: none !important; }
   body.a-imprimir #impressao { display: block; }
+  #impressao .imp-paisagem { page: paisagem; }
+  #impressao .imp-retrato { page: retrato; }
   body.a-imprimir { background: #fff; color: #111; font: 9.5pt/1.3 Arial, "Liberation Sans", sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   #impressao .cab-imp { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #123a6b; padding-bottom: 8px; margin-bottom: 8px; }
   #impressao .cab-imp img { border-radius: 12px; }
@@ -509,7 +514,8 @@ dialog[open] { animation: entrar .18s ease-out; }
     display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px;
     text-decoration: none; color: var(--suave); font-size: .7rem; font-weight: 500;
   }
-  .nav-movel a span { font-size: 1.15rem; line-height: 1; }
+  .nav-movel a .ico { width: 20px; height: 20px; }
+  .nav-movel a span { font-size: .68rem; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .nav-movel a[aria-current="page"] { color: var(--primaria); font-weight: 700; }
   body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
   #aviso { bottom: calc(74px + env(safe-area-inset-bottom)); }
@@ -578,10 +584,10 @@ dialog[open] { animation: entrar .18s ease-out; }
     display: flex; justify-content: space-between; gap: 12px;
   }
 
-  /* Cartaz de sessão única para afixar */
+  /* Cartaz de sessão única para afixar (A4 retrato, 1 página) */
   #impressao .cartaz-imp {
-    border: 2px solid var(--c, #123a6b); border-radius: 14px; padding: 14mm 16mm; text-align: center;
-    max-width: 240mm; margin: 0 auto; break-inside: avoid;
+    border: 2px solid var(--c, #123a6b); border-radius: 14px; padding: 12mm 12mm; text-align: center;
+    max-width: 180mm; margin: 0 auto; break-inside: avoid; page-break-inside: avoid;
   }
   #impressao .cartaz-imp .cartaz-topo { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 10mm; }
   #impressao .cartaz-imp .cartaz-topo img { border-radius: 12px; }
@@ -740,8 +746,24 @@ dialog[open] { animation: entrar .18s ease-out; }
 
 /* Diálogo lateral (edição rápida) */
 dialog.dialogo-lateral {
-  margin: 0 0 0 auto; height: 100vh; max-height: 100vh; width: min(440px, 96vw);
+  margin: 0 0 0 auto; height: 100vh; height: 100dvh; max-height: 100vh; max-height: 100dvh; width: min(440px, 96vw);
   border-radius: 14px 0 0 14px;
+}
+
+/* Foco visível por teclado em linhas e barras interactivas */
+tr.clicavel:focus-visible, .grafico rect.clicavel:focus-visible { outline: 2px solid var(--primaria); outline-offset: -2px; }
+
+/* Horários/locais por defeito e exclusões (Edição) */
+.removidas-detalhe { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--linha); font-size: .88rem; }
+.removidas-detalhe summary { cursor: pointer; font-weight: 600; color: var(--suave); }
+.defaults-grelha { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.defaults-cab, .defaults-linha { display: grid; grid-template-columns: minmax(120px, 160px) 105px 105px minmax(140px, 1fr); gap: 8px; align-items: center; }
+.defaults-cab { font-size: .8rem; font-weight: 600; color: var(--suave); padding-bottom: 2px; }
+.defaults-tipo { font-size: .9rem; font-weight: 600; display: flex; align-items: center; }
+@media (max-width: 700px) {
+  .defaults-cab { display: none; }
+  .defaults-linha { grid-template-columns: 1fr 1fr; padding: 8px 0; border-top: 1px solid var(--linha); }
+  .defaults-linha .defaults-tipo, .defaults-linha input[type="text"] { grid-column: 1 / -1; }
 }
 
 /* Modo Ecrã / Sala de Reuniões (Kiosk) */

@@ -1,19 +1,25 @@
-// Gerador de código QR (ISO/IEC 18004, modo byte, correcção L, versões 1–5, até 106 bytes UTF-8).
+// Gerador de código QR (ISO/IEC 18004, modo byte, correcção L, versões 1–10, até 271 bytes UTF-8).
 // Sem dependências externas. Módulo partilhado pelo navegador e pelos scripts Node.
 
 export function qrMatriz(texto) {
   const bytes = new TextEncoder().encode(String(texto ?? ''));
-  // [versão, tamanho, bytesDados, bytesEC, maxBytes, centroAlinhamento]
+  // [versão, tamanho, blocosDados([[n, cw], ...]), bytesEcPorBloco, maxBytes, coordsAlinhamento]
   const tabela = [
-    [1, 21, 19, 7, 17, 0],
-    [2, 25, 34, 10, 32, 18],
-    [3, 29, 55, 15, 53, 22],
-    [4, 33, 80, 20, 78, 26],
-    [5, 37, 108, 26, 106, 30],
+    [1, 21, [[1, 19]], 7, 17, []],
+    [2, 25, [[1, 34]], 10, 32, [6, 18]],
+    [3, 29, [[1, 55]], 15, 53, [6, 22]],
+    [4, 33, [[1, 80]], 20, 78, [6, 26]],
+    [5, 37, [[1, 108]], 26, 106, [6, 30]],
+    [6, 41, [[2, 68]], 18, 134, [6, 34]],
+    [7, 45, [[2, 78]], 20, 154, [6, 22, 38]],
+    [8, 49, [[2, 97]], 24, 192, [6, 24, 42]],
+    [9, 53, [[2, 116]], 30, 230, [6, 26, 46]],
+    [10, 57, [[2, 68], [2, 69]], 18, 271, [6, 28, 50]],
   ];
   const cfg = tabela.find((c) => bytes.length <= c[4]);
-  if (!cfg) throw new Error(`Texto demasiado longo para QR (máx. 106 bytes, recebeu ${bytes.length}).`);
-  const [versao, tamanho, nDados, nEc, , align] = cfg;
+  if (!cfg) throw new Error(`Texto demasiado longo para QR (máx. 271 bytes, recebeu ${bytes.length}).`);
+  const [versao, tamanho, blocosSpec, nEcPorBloco, , alignCoords] = cfg;
+  const nDados = blocosSpec.reduce((s, [cnt, cw]) => s + cnt * cw, 0);
 
   // GF(256) com polinómio primitivo 0x11d
   const exp = new Uint8Array(512);
@@ -53,13 +59,14 @@ export function qrMatriz(texto) {
     return resto;
   };
 
-  // Sequência de bits (modo byte 0100 + comprimento 8 bits + dados + terminador + padding)
+  // Sequência de bits (modo byte 0100 + comprimento 8/16 bits + dados + terminador + padding)
   const bits = [];
   const porBits = (val, n) => {
     for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1);
   };
+  const bitsComp = versao >= 10 ? 16 : 8;
   porBits(0b0100, 4);
-  porBits(bytes.length, 8);
+  porBits(bytes.length, bitsComp);
   for (const b of bytes) porBits(b, 8);
   const capBits = nDados * 8;
   porBits(0, Math.min(4, capBits - bits.length));
@@ -76,10 +83,30 @@ export function qrMatriz(texto) {
     for (let j = 0; j < 8; j++) b = (b << 1) | bits[i * 8 + j];
     dados[i] = b;
   }
-  const ec = reedSolomon(dados, nEc);
+  // Divisão em blocos, Reed-Solomon por bloco e intercalação (ISO/IEC 18004)
+  const blocosDados = [];
+  const blocosEc = [];
+  let offset = 0;
+  for (const [cnt, cw] of blocosSpec) {
+    for (let i = 0; i < cnt; i++) {
+      const bloco = dados.subarray(offset, offset + cw);
+      offset += cw;
+      blocosDados.push(bloco);
+      blocosEc.push(reedSolomon(bloco, nEcPorBloco));
+    }
+  }
   const stream = [];
-  for (const b of dados) for (let i = 7; i >= 0; i--) stream.push((b >>> i) & 1);
-  for (const b of ec) for (let i = 7; i >= 0; i--) stream.push((b >>> i) & 1);
+  const maxDadosBloco = Math.max(...blocosDados.map((b) => b.length));
+  for (let i = 0; i < maxDadosBloco; i++) {
+    for (const bloco of blocosDados) {
+      if (i < bloco.length) for (let j = 7; j >= 0; j--) stream.push((bloco[i] >>> j) & 1);
+    }
+  }
+  for (let i = 0; i < nEcPorBloco; i++) {
+    for (const ec of blocosEc) {
+      for (let j = 7; j >= 0; j--) stream.push((ec[i] >>> j) & 1);
+    }
+  }
 
   // Construção da matriz base e marcação das zonas fixas
   const base = Array.from({ length: tamanho }, () => new Uint8Array(tamanho));
@@ -108,11 +135,16 @@ export function qrMatriz(texto) {
     definir(i, 6, i % 2 === 0);
   }
 
-  if (align) {
-    for (let r = -2; r <= 2; r++) {
-      for (let c = -2; c <= 2; c++) {
-        const escuro = Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0);
-        definir(align + r, align + c, escuro);
+  if (alignCoords.length) {
+    for (const ar of alignCoords) {
+      for (const ac of alignCoords) {
+        if ((ar <= 8 && ac <= 8) || (ar <= 8 && ac >= tamanho - 8) || (ar >= tamanho - 8 && ac <= 8)) continue;
+        for (let r = -2; r <= 2; r++) {
+          for (let c = -2; c <= 2; c++) {
+            const escuro = Math.abs(r) === 2 || Math.abs(c) === 2 || (r === 0 && c === 0);
+            definir(ar + r, ac + c, escuro);
+          }
+        }
       }
     }
   }
@@ -127,6 +159,20 @@ export function qrMatriz(texto) {
     if (!fixo[tamanho - 1 - i][8]) fixo[tamanho - 1 - i][8] = 1;
   }
   definir(4 * versao + 9, 8, 1);
+
+  // Informação de versão BCH(18,6) para versões >= 7
+  if (versao >= 7) {
+    let rem = versao << 12;
+    for (let i = 17; i >= 12; i--) {
+      if ((rem >>> i) & 1) rem ^= 0x1f25 << (i - 12);
+    }
+    const vbits = (versao << 12) | rem;
+    for (let k = 0; k < 18; k++) {
+      const bit = (vbits >>> k) & 1;
+      definir(tamanho - 11 + (k % 3), Math.floor(k / 3), bit);
+      definir(Math.floor(k / 3), tamanho - 11 + (k % 3), bit);
+    }
+  }
 
   // Colocação dos bits em ziguezague (da direita para a esquerda, saltando a coluna 6)
   let si = 0;

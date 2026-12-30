@@ -28,6 +28,8 @@ jobs:
           node-version: 22
       - name: Validar dados
         run: node ferramentas/validar.mjs
+      - name: Correr testes
+        run: node --test ferramentas/testes.mjs
       - name: Gerar calendários .ics
         run: node ferramentas/gerar-ics.mjs actividades
       - name: Gerar versão autónoma (HTML único)

@@ -53,6 +53,8 @@ export const appState = {
   pilhaDesfazer: carregarPilhaDesfazer(),
   cacheFeriados: null,
   historicoGithub: [],
+  ultimoCheckPwa: 0,
+  kioskActualizadoEm: '',
 };
 
 export const vista = {
@@ -118,6 +120,62 @@ export function avisar(texto) {
   avisar.t = setTimeout(() => a.classList.remove('visivel'), 3400);
 }
 
+export async function copiarTexto(texto, msgOk = 'Copiado.') {
+  const t = String(texto ?? '');
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(t);
+      avisar(msgOk);
+      return true;
+    }
+  } catch { /* tenta alternativa */ }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = t;
+    ta.readOnly = true;
+    ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    if (ok) {
+      avisar(msgOk);
+      return true;
+    }
+  } catch { /* ignora */ }
+  avisar('Não foi possível copiar automaticamente. Seleccione o texto e copie manualmente.');
+  return false;
+}
+
+export const iconeAppUrl = () => document.querySelector('.topo img')?.src || 'icons/icone-192.png';
+
+export function garantirConfiguracao(dados) {
+  if (!dados || typeof dados !== 'object') return dados;
+  if (!dados.configuracao || typeof dados.configuracao !== 'object' || Array.isArray(dados.configuracao)) {
+    dados.configuracao = {};
+  }
+  const c = dados.configuracao;
+  const padraoHorarios = {
+    clinica: { inicio: '12:00', fim: '13:00' },
+    externa: { inicio: '12:00', fim: '13:00' },
+    mensal: { inicio: '12:00', fim: '13:00' },
+    caml: { inicio: '12:00', fim: '13:00' },
+    visita: { inicio: '09:00', fim: '10:00' },
+  };
+  if (!c.horarios || typeof c.horarios !== 'object' || Array.isArray(c.horarios)) c.horarios = {};
+  for (const t of TIPOS_SESSAO) {
+    if (!c.horarios[t] || typeof c.horarios[t] !== 'object') c.horarios[t] = { ...padraoHorarios[t] };
+  }
+  if (!c.localPorDefeito || typeof c.localPorDefeito !== 'object' || Array.isArray(c.localPorDefeito)) c.localPorDefeito = {};
+  for (const t of TIPOS_SESSAO) {
+    if (typeof c.localPorDefeito[t] !== 'string') c.localPorDefeito[t] = '';
+  }
+  if (!Array.isArray(c.feriadosAdicionais)) c.feriadosAdicionais = [];
+  if (!Array.isArray(c.pausas)) c.pausas = [];
+  if (!Array.isArray(c.datasRemovidas)) c.datasRemovidas = [];
+  return dados;
+}
+
 export function abrirDialogo(html, classe = '') {
   dialogo.className = classe;
   $('.dialogo-corpo', dialogo).innerHTML = html;
@@ -168,6 +226,7 @@ export function limparCacheFeriados() {
 }
 export function feriadosMapa() {
   if (!appState.cacheFeriados) {
+    garantirConfiguracao(appState.dados);
     appState.cacheFeriados = mapaFeriados([...anos(), Math.max(...anos()) + 1], appState.dados.configuracao.feriadosAdicionais);
   }
   return appState.cacheFeriados;

@@ -15,3 +15,5 @@ jobs:
       - run: node ferramentas/validar.mjs
       - run: node --test ferramentas/testes.mjs
       - run: node ferramentas/gerar-ics.mjs "$RUNNER_TEMP/saida"
+      - run: node ferramentas/gerar-autonomo.mjs "$RUNNER_TEMP/autonomo"
+      - run: node ferramentas/gerar-instalador-windows.mjs "$RUNNER_TEMP/win"

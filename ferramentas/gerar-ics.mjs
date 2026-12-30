@@ -2,10 +2,11 @@
 // Uso: node ferramentas/gerar-ics.mjs [pasta-de-saída]
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { gerarIcs } from '../actividades/js/ics.js';
 import { TIPOS, SETORES, filtrarEventosSector, slugSector } from '../actividades/js/regras.js';
 
-const saida = process.argv[2] || new URL('../actividades/', import.meta.url).pathname;
+const saida = process.argv[2] || fileURLToPath(new URL('../actividades/', import.meta.url));
 const dados = JSON.parse(readFileSync(new URL('../actividades/data/actividades.json', import.meta.url), 'utf8'));
 mkdirSync(join(saida, 'ics'), { recursive: true });
 writeFileSync(join(saida, 'ics', 'todas.ics'), gerarIcs(dados.eventos));

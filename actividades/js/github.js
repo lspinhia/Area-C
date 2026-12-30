@@ -30,10 +30,35 @@ function codificarConteudoBase64(texto) {
   return btoa(bin);
 }
 
+function validarConfigGithub(g) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('Sem ligação à Internet. Ligue-se para comunicar com o GitHub.');
+  }
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(String(g?.repo || ''))) {
+    throw new Error('Repositório inválido. Use o formato utilizador/repositorio.');
+  }
+  const ramo = String(g?.ramo || '');
+  if (!ramo || ramo.includes('..') || !/^[A-Za-z0-9._/-]+$/.test(ramo)) {
+    throw new Error('Nome de ramo inválido.');
+  }
+  const caminho = String(g?.caminho || '');
+  if (!caminho || caminho.startsWith('/') || caminho.includes('..') || /[?#\\]/.test(caminho)) {
+    throw new Error('Caminho do ficheiro inválido.');
+  }
+  return {
+    repo: g.repo,
+    ramo,
+    caminhoEnc: caminho.split('/').map(encodeURIComponent).join('/'),
+    token: String(g?.token || '').trim() || configGithub().token,
+  };
+}
+
 export async function publicarGithub(g, notaCommit = '') {
-  const url = `https://api.github.com/repos/${g.repo}/contents/${g.caminho}`;
-  const cab = { Authorization: `Bearer ${g.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
-  const r1 = await fetch(`${url}?ref=${encodeURIComponent(g.ramo)}`, { headers: cab, cache: 'no-store' });
+  const { repo, ramo, caminhoEnc, token } = validarConfigGithub(g);
+  if (!token) throw new Error('Indique o token de acesso pessoal.');
+  const url = `https://api.github.com/repos/${repo}/contents/${caminhoEnc}`;
+  const cab = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+  const r1 = await fetch(`${url}?ref=${encodeURIComponent(ramo)}`, { headers: cab, cache: 'no-store' });
   if (!r1.ok && r1.status !== 404) throw new Error(`GitHub respondeu ${r1.status} ao ler o ficheiro. Verifique o token e o repositório.`);
   let sha;
   let remoto = null;
@@ -76,7 +101,7 @@ export async function publicarGithub(g, notaCommit = '') {
   const r2 = await fetch(url, {
     method: 'PUT',
     headers: { ...cab, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message: msg, content: codificarConteudoBase64(texto), sha, branch: g.ramo }),
+    body: JSON.stringify({ message: msg, content: codificarConteudoBase64(texto), sha, branch: ramo }),
   });
   if (!r2.ok) throw new Error(`GitHub respondeu ${r2.status} ao gravar: ${(await r2.json().catch(() => ({}))).message || ''}`);
   appState.publicados = structuredClone(appState.dados);
@@ -85,9 +110,10 @@ export async function publicarGithub(g, notaCommit = '') {
 }
 
 export async function listarHistoricoGithub(g) {
-  const url = `https://api.github.com/repos/${g.repo}/commits?path=${encodeURIComponent(g.caminho)}&sha=${encodeURIComponent(g.ramo)}&per_page=10`;
+  const { repo, ramo, caminhoEnc, token } = validarConfigGithub(g);
+  const url = `https://api.github.com/repos/${repo}/commits?path=${encodeURIComponent(g.caminho)}&sha=${encodeURIComponent(ramo)}&per_page=10`;
   const cab = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
-  if (g.token) cab.Authorization = `Bearer ${g.token}`;
+  if (token) cab.Authorization = `Bearer ${token}`;
   const r = await fetch(url, { headers: cab, cache: 'no-store' });
   if (!r.ok) throw new Error(`Não foi possível obter o histórico (GitHub ${r.status}).`);
   const lista = await r.json();
@@ -101,9 +127,10 @@ export async function listarHistoricoGithub(g) {
 }
 
 export async function carregarVersaoGithub(g, sha) {
-  const url = `https://api.github.com/repos/${g.repo}/contents/${g.caminho}?ref=${encodeURIComponent(sha)}`;
+  const { repo, caminhoEnc, token } = validarConfigGithub(g);
+  const url = `https://api.github.com/repos/${repo}/contents/${caminhoEnc}?ref=${encodeURIComponent(sha)}`;
   const cab = { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
-  if (g.token) cab.Authorization = `Bearer ${g.token}`;
+  if (token) cab.Authorization = `Bearer ${token}`;
   const r = await fetch(url, { headers: cab, cache: 'no-store' });
   if (!r.ok) throw new Error(`Não foi possível carregar essa versão (GitHub ${r.status}).`);
   const j = await r.json();

@@ -1,12 +1,12 @@
 // Service worker: funcionamento sem rede. Ficheiros estáticos em cache primeiro
 // (com actualização em segundo plano); dados e calendários: rede primeiro.
 // O domínio lspinhia.github.io é partilhado com outras aplicações: só se mexe nas caches «actividades-…».
-const VERSAO = '1.31.0';
+const VERSAO = '1.32.0';
 const CACHE = `actividades-${VERSAO}`;
 const BASE = [
   './', 'index.html', 'css/estilos.css',
   'js/regras.js', 'js/ics.js', 'js/qr.js', 'js/icons.js', 'js/state.js', 'js/pdf.js', 'js/github.js', 'js/views.js', 'js/app.js',
-  'manifest.webmanifest', 'icons/favicon.ico', 'icons/icone-192.png', 'icons/icone-512.png', 'icons/icone-180.png',
+  'manifest.webmanifest', 'icons/favicon.ico', 'icons/icone-192.png', 'icons/icone-512.png', 'icons/icone-maskable-512.png', 'icons/icone-180.png',
   'img/area-cool-banner.webp', 'img/area-cool-1x1.webp',
   'data/actividades.json',
 ];
@@ -25,14 +25,15 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   const dinamico = url.pathname.endsWith('.json') || url.pathname.includes('/ics/');
   if (dinamico) {
+    const cacheKey = new Request(url.origin + url.pathname);
     e.respondWith(
       fetch(req).then((r) => {
         if (r.ok) {
           const copia = r.clone();
-          caches.open(CACHE).then((c) => c.put(req, copia));
+          caches.open(CACHE).then((c) => c.put(cacheKey, copia));
         }
         return r;
-      }).catch(() => caches.match(req)),
+      }).catch(() => caches.match(cacheKey)),
     );
     return;
   }

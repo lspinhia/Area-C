@@ -7,10 +7,10 @@ Repositório de aplicações e utilitários da Área C do Serviço de Medicina I
 Aplicação web instalável (PWA) em [`actividades/`](actividades/), publicada em GitHub Pages:
 `https://lspinhia.github.io/Area-C/`
 
-Separadores: Início (com cartão de destaque e data da próxima sessão), Calendário global (semana e mês, com filtro por sector/área e salto rápido de mês), Sessão Clínica da Área C, Sessão Externa
-(patrocinada), Sessão Mensal do Serviço, CAML, Visitas Clínicas (1-D, 2-A, 2-C), Estatísticas interactivas e Definições.
-Inclui pesquisa global (`Ctrl+K` ou `/`), personalização *O meu sector*, cópia rápida de anúncios (WhatsApp/email), ligações directas para sessões (`#ev/<id>`), preenchimento automático e desfazer alterações no modo de edição.
-Exporta calendários `.ics` (subscrevíveis no Outlook, Google Calendar e Android, com lembrete automático de 30 minutos) e relatórios em CSV/PDF.
+Separadores: Início (com cartão de destaque, estado em directo, prontidão e data da próxima sessão), Calendário global (semana e mês, arrastar-e-largar no modo de edição, filtro por sector/área e salto rápido de mês), Sessão Clínica da Área C, Sessão Externa
+(patrocinada), Sessão Mensal do Serviço, CAML, Visitas Clínicas (1-D, 2-A, 2-C), Arquivo Científico (pesquisa de temas, pontos-chave, áreas temáticas e anexos), Estatísticas interactivas (com comparação anual e drill-down) e Definições.
+Inclui Modo Ecrã / Sala de Reuniões (`#kiosk`, com ecrã inteiro, Wake Lock e actualização automática), pesquisa global insensível a acentos (`Ctrl+K` ou `/`), personalização *O meu sector*, directório de equipa com unificação de nomes, rotação equilibrada de sectores, fecho de sessões passadas em bloco, configuração de horários/locais por defeito, cópia rápida de anúncios e resumo semanal (WhatsApp/email), ligações directas para sessões (`#ev/<id>`), códigos QR e cartazes em PDF, histórico de publicações e desfazer alterações no modo de edição.
+Exporta calendários `.ics` globais, por tipo e por sector (subscrevíveis no Outlook, Google Calendar e Android, com lembrete automático de 30 minutos) e relatórios em CSV/PDF (incl. Relatório Anual e declaração por orador).
 **Não contém dados de doentes nem registo de presenças.**
 
 - **Manual do Utilizador (PDF, incl. Guia Rápido numa Só Página):** [Manual-Utilizador-Area-C.pdf](https://lspinhia.github.io/Area-C/Manual-Utilizador-Area-C.pdf)
@@ -24,12 +24,12 @@ Depois de aberta uma vez, a aplicação funciona sem rede.
 
 ### Numeração das versões
 
-`1.<funcionalidade>.<correcção>` (por exemplo 1.29.1): sobe o número do meio a cada funcionalidade ou alteração e o último a cada correcção pequena. O número está em `VERSAO_APP` (`actividades/js/app.js`) e tem de ser igual a `VERSAO` em `actividades/sw.js`; `DATA_VERSAO` é a data da versão e dela sai o ano do rodapé (`ferramentas/validar.mjs` verifica tudo). Sempre que `VERSAO_APP` muda em `main`, o fluxo *Gerar instaladores* compila e publica automaticamente a *release* `vX.Y.Z` (se ainda não existir).
+`1.<funcionalidade>.<correcção>` (por exemplo 1.32.0): sobe o número do meio a cada funcionalidade ou alteração e o último a cada correcção pequena. O número está em `VERSAO_APP` (`actividades/js/app.js`) e tem de coincidir com `VERSAO` em `actividades/sw.js` e com os manifestos em `aplicacao/`; `DATA_VERSAO` é a data da versão e dela sai o ano do rodapé (`ferramentas/validar.mjs` verifica tudo). Sempre que `VERSAO_APP` muda em `main`, o fluxo *Gerar instaladores* compila e publica automaticamente a *release* `vX.Y.Z` (se ainda não existir).
 
 ### Versões para distribuir
 
 - **HTML autónomo** (um só ficheiro, offline): `node ferramentas/gerar-autonomo.mjs dist`. O sítio publica também `Actividades-Formativas-e-Cientificas.html` e `Actividades-portatil.zip` (HTML + instruções), com ligações no rodapé.
-- **Instalador `.bat` para Windows** (`Instalador-Windows.zip`, publicado no sítio e nas *releases*): extrair o ZIP e executar `Instalar.bat`; instala em `C:\Apps\Actividades Área C` e cria atalhos com o ícone no Ambiente de trabalho e no menu Iniciar, sem direitos de administrador. Código em `ferramentas/instalador-windows/`; gerado por `node ferramentas/gerar-instalador-windows.mjs <pasta>`.
+- **Instalador `.bat` para Windows** (`Instalador-Windows.zip`, publicado no sítio e nas *releases*): extrair o ZIP e executar `Instalar.bat`; instala em `%LOCALAPPDATA%\Actividades Área C` e cria atalhos com o ícone no Ambiente de trabalho e no menu Iniciar, sem direitos de administrador. Código em `ferramentas/instalador-windows/`; gerado por `node ferramentas/gerar-instalador-windows.mjs <pasta>`.
 - **Instaladores nativos** (Windows `.exe`, macOS `.dmg`, Linux `.AppImage`/`.deb`; `.exe` ~1 MB, `.dmg` ~7 MB, `.deb` ~2 MB; o `.AppImage` é maior, ~77 MB, porque leva as bibliotecas consigo; em vez de ~120 MB com Electron), em [`aplicacao/`](aplicacao/) (Tauri): gerados automaticamente ao actualizar `VERSAO_APP` em `main` (ou manualmente em GitHub → *Actions → Gerar instaladores → Run workflow*, podendo deixar a versão em branco para ler `VERSAO_APP`). Cria uma *release* com os instaladores e o ZIP. Não estão assinados digitalmente (ver `ferramentas/NOTAS-instalacao.md`). Localmente (com Rust e Node): `cd aplicacao && npm install && npm run instaladores`.
 
 ### Como editar os dados
@@ -70,6 +70,7 @@ Em *Settings → Pages*, seleccione **Source: GitHub Actions**. Para uma página
 ```
 cd actividades && python3 -m http.server 8000   # http://localhost:8000
 node ferramentas/validar.mjs
+npm run testar
 node ferramentas/gerar-ics.mjs
 ```
 Sem dependências. O JavaScript são módulos ES nativos.

@@ -3,18 +3,19 @@ import {
   iso, deIso, somarDias, pad, gerarAno, moverExterna, conflitoMesmoDia, registarRemovida,
   ordenar, urlSegura, validarDados, prontidaoEvento, distribuirRotacao,
   detetarNomesSemelhantes, unificarNomeParticipante, formatarResumoSemana, formatarPedidoTema,
+  correspondePesquisa, normalizarPesquisa, sessoesDoParticipante,
 } from './regras.js';
 import { tituloEvento } from './ics.js';
 import { icone } from './icons.js';
 import {
   BASE_PUBLICA, URL_PUBLICADOS, CHAVE_RASCUNHO, CHAVE_EDICAO, CHAVE_BASE, CHAVE_GITHUB,
   CHAVE_MEU_SECTOR, CHAVE_UPDATE_IGNORADA, CHAVE_HERO_COMPACTO, CHAVE_TEMA, CHAVE_ESQUEMA,
-  CHAVE_FONTE, CHAVE_TOKEN_SESSAO, CHAVE_CACHE_PUBLICADOS, TIPOS_SESSAO, SEPARADORES,
+  CHAVE_FONTE, CHAVE_TOKEN_SESSAO, CHAVE_CACHE_PUBLICADOS, CHAVE_UNDO, TIPOS_SESSAO, SEPARADORES,
   appState, vista, $, main, dialogo, hojeIso, esc, ligacaoSegura, fmtCurta, fmtLonga, nomeMes,
   anos, anoPorDefeito, feriadosMapa, limparCacheFeriados, haRascunho, guardar, desfazerUltima,
   actualizarFaixa, oradoresTexto, respTexto, estiloResp, cor, etiquetaEstado, etiquetaProntidao,
   formatarAnuncio, linkEvento, urlManual, itemLista, unicosOrdenados, htmlDatalist, descarregar,
-  exportarIcs, eventosFiltrados, abrirDialogo, confirmarDialogo, avisar, registarRender,
+  exportarIcs, eventosFiltrados, abrirDialogo, confirmarDialogo, avisar, copiarTexto, garantirConfiguracao, registarRender,
   TEMAS, ESQUEMAS, FONTES, aparencia, modoEfectivo, aplicarAparencia, fonteInstalada, guardarOpcao,
   inicioFimSemanaActual,
 } from './state.js';
@@ -22,15 +23,15 @@ import {
   abrirPdf, gerarPdf, gerarPdfOrador, abrirResumoOradorDialogo, abrirQrEvento,
   construirCartazEvento, gerarRelatorioAnualPdf, imprimirHtml,
 } from './pdf.js';
-import { publicarGithub, listarHistoricoGithub, carregarVersaoGithub } from './github.js';
+import { configGithub, publicarGithub, listarHistoricoGithub, carregarVersaoGithub } from './github.js';
 import {
   renderInicio, renderCalendario, renderTipo, renderArquivo, renderEstatisticas,
   renderEdicao, renderDefinicoes, renderKiosk,
 } from './views.js';
 
 // Versão da aplicação, no formato 1.<funcionalidade>.<correcção> (tem de coincidir com VERSAO em sw.js).
-const VERSAO_APP = '1.31.0';
-const DATA_VERSAO = '2026-12-19';
+const VERSAO_APP = '1.32.0';
+const DATA_VERSAO = '2026-12-30';
 
 // --- Carregamento de dados ----------------------------------------------------
 const maisRecente = (a, b) => (!a ? b : !b ? a : (b.actualizado || '') > (a.actualizado || '') ? b : a);
@@ -62,7 +63,9 @@ async function carregar() {
       setTimeout(() => avisar('O rascunho local estava inválido e foi posto de parte; está a ver os dados publicados.'), 500);
     }
   }
+  garantirConfiguracao(appState.publicados);
   appState.dados = rascunho ? JSON.parse(rascunho) : structuredClone(appState.publicados);
+  garantirConfiguracao(appState.dados);
   appState.dados.eventos.sort(ordenar);
   vista.ano = vista.anoEstat = anoPorDefeito();
   const primeiro = appState.dados.eventos[0]?.data;
@@ -295,7 +298,7 @@ function gravarFormulario(f) {
   }
   if (id) {
     const trocou = orig.tipo === 'externa' && e.tipo === 'externa' && orig.data !== e.data && trocar;
-    if (!trocou && orig.data !== e.data) registarRemovida(appState.dados.configuracao, orig);
+    if (!trocou && (orig.data !== e.data || orig.tipo !== e.tipo)) registarRemovida(appState.dados.configuracao, orig);
     lista = lista.map((x) => (x.id === idFinal ? { id: idFinal, ...e } : x));
   } else {
     idFinal = `${e.tipo}-${e.data}-${Date.now().toString(36)}`;
@@ -349,7 +352,7 @@ function abrirRotacaoWizard() {
     const a = Number(ev.target.value);
     const { atribuicoes: atr } = distribuirRotacao(appState.dados.eventos, a, ['1-D', '2-A', '2-C', 'UCIMI'], hojeIso());
     $('#rot-preview', dialogo).innerHTML = atr.length
-      ? `<p><b>${atr.length}</b> sessão(ões) serão atribuídas:</p><ul class="diff-lista">${atr.slice(0, 14).map((x) => `<li><span class="diff-tag add">${esc(x.setor)}</span><span>${esc(fmtLonga(x.data))}</span></li>`).join('')}</ul>`
+      ? `<p><b>${atr.length}</b> sessão(ões) serão atribuídas:</p><ul class="diff-lista">${atr.slice(0, 14).map((x) => `<li><span class="diff-tag add">${esc(x.setor)}</span><span>${esc(fmtLonga(x.data))}</span></li>`).join('')}</ul>${atr.length > 14 ? `<p class="vazio">E mais ${atr.length - 14}.</p>` : ''}`
       : '<p class="vazio">Não há sessões clínicas futuras sem sector neste ano.</p>';
     dialogo.querySelector('[data-form-rotacao] .btn-primario').disabled = !atr.length;
   });
@@ -402,14 +405,21 @@ function abrirAtalhos() {
 }
 
 function abrirDrillDownEstat(titulo, eventos, meta = null) {
+  let sub = `${eventos.length} sessão(ões) encontrada(s).`;
   const btnResumo = meta?.tipo === 'orador'
     ? `<button type="button" class="btn btn-primario" data-pdf-orador="${esc(meta.valor)}">Gerar resumo em PDF</button>`
     : '';
+  let listaEvs = eventos;
+  if (meta?.tipo === 'orador') {
+    const part = sessoesDoParticipante(appState.dados.eventos, meta.valor, vista.anoEstat);
+    listaEvs = part.todas.map((x) => x.evento);
+    sub = `${part.todas.length} participação(ões): ${part.apresentacoes} como orador · ${part.moderacoes} como moderador.`;
+  }
   abrirDialogo(`
     <button class="btn fechar" data-fechar aria-label="Fechar">${icone('x', 16)}</button>
     <h2 id="dialogo-titulo">${esc(titulo)}</h2>
-    <p style="color:var(--suave);margin-top:0">${eventos.length} sessão(ões) encontrada(s).</p>
-    ${eventos.length ? `<ul class="lista">${eventos.sort(ordenar).map((e) => itemLista(e)).join('')}</ul>` : '<p class="vazio">Sem sessões.</p>'}
+    <p style="color:var(--suave);margin-top:0">${esc(sub)}</p>
+    ${listaEvs.length ? `<ul class="lista">${listaEvs.sort(ordenar).map((e) => itemLista(e)).join('')}</ul>` : '<p class="vazio">Sem sessões.</p>'}
     <div class="accoes">${btnResumo}<button type="button" class="btn" data-fechar>Fechar</button></div>`);
 }
 
@@ -441,7 +451,7 @@ function acoesPaleta() {
     { rotulo: 'Ir para Estatísticas', sub: 'Gráficos, comparação anual e relatórios', acao: () => { location.hash = 'estatisticas'; } },
     { rotulo: 'Abrir Modo Ecrã / Sala', sub: 'Ecrã inteiro com QR para auditório', acao: () => { location.hash = 'kiosk'; } },
     { rotulo: 'Ir para Definições', sub: 'Tema, cores, letra e o meu sector', acao: () => { location.hash = 'definicoes'; } },
-    { rotulo: 'Copiar resumo da semana (WhatsApp)', sub: 'Texto formatado com a agenda semanal', acao: async () => { const { inicio, fim } = inicioFimSemanaActual(); await navigator.clipboard?.writeText(formatarResumoSemana(appState.dados.eventos, inicio, fim, BASE_PUBLICA)).catch(() => {}); avisar('Resumo da semana copiado.'); } },
+    { rotulo: 'Copiar resumo da semana (WhatsApp)', sub: 'Texto formatado com a agenda semanal', acao: async () => { const { inicio, fim } = inicioFimSemanaActual(); await copiarTexto(formatarResumoSemana(appState.dados.eventos, inicio, fim, BASE_PUBLICA), 'Resumo da semana copiado.'); } },
     { rotulo: 'Alternar tema claro / escuro', sub: `Actual: ${modoEfectivo()}`, acao: () => { aparencia.tema = modoEfectivo() === 'escuro' ? 'claro' : 'escuro'; guardarOpcao(CHAVE_TEMA, aparencia.tema); aplicarAparencia(); avisar(`Tema ${aparencia.tema}.`); } },
     { rotulo: 'Exportar lista / calendário em PDF', sub: 'Escolher meses e tipos', acao: () => abrirPdf('') },
     { rotulo: 'Atalhos de teclado', sub: 'Ver todos os atalhos (?)', acao: () => abrirAtalhos() },
@@ -461,12 +471,11 @@ function abrirPesquisa() {
   const inp = $('#paleta-q', dialogo);
   const res = $('#paleta-res', dialogo);
   const desenhar = () => {
-    const q = inp.value.trim().toLowerCase();
-    const acoes = acoesPaleta().filter((a) => !q || `${a.rotulo} ${a.sub}`.toLowerCase().includes(q));
-    const evs = q
-      ? appState.dados.eventos
-          .filter((e) => JSON.stringify([e.titulo, e.oradores, e.moderador, e.patrocinador, e.responsavel, respTexto(e), e.tags, e.resumo, e.local, e.notas, e.data, TIPOS[e.tipo].nome]).toLowerCase().includes(q))
-          .slice(0, 14)
+    const q = inp.value.trim();
+    const normQ = normalizarPesquisa(q);
+    const acoes = acoesPaleta().filter((a) => !normQ || normalizarPesquisa(`${a.rotulo} ${a.sub}`).includes(normQ));
+    const evs = normQ
+      ? appState.dados.eventos.filter((e) => correspondePesquisa(e, normQ)).slice(0, 14)
       : appState.dados.eventos.filter((e) => e.data >= hojeIso() && e.estado !== 'cancelada').slice(0, 6);
     const itens = [];
     let html = '';
@@ -526,8 +535,61 @@ function abrirPesquisa() {
   });
 }
 
-// --- Encaminhamento e temporizador do Modo Ecrã / Live badge ------------------
+// --- Encaminhamento e temporizador do Modo Ecrã / Wake Lock ------------------
 let timerKiosk = null;
+let timerKioskDados = null;
+let wakeLockSentinel = null;
+
+async function activarWakeLock() {
+  try {
+    if ('wakeLock' in navigator && document.visibilityState === 'visible' && !wakeLockSentinel) {
+      wakeLockSentinel = await navigator.wakeLock.request('screen');
+      wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+    }
+  } catch { /* não suportado ou recusado */ }
+}
+
+function libertarWakeLock() {
+  if (wakeLockSentinel) {
+    wakeLockSentinel.release().catch(() => {});
+    wakeLockSentinel = null;
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && vista.sep === 'kiosk') activarWakeLock();
+});
+
+document.addEventListener('fullscreenchange', () => {
+  if (vista.sep === 'kiosk') renderKiosk();
+});
+
+async function refrescarDadosKiosk() {
+  if (!navigator.onLine || location.protocol === 'file:') return;
+  try {
+    if (window.__DADOS_EMBUTIDOS__) {
+      await actualizarOnline();
+    } else {
+      const r = await fetch('data/actividades.json', { cache: 'no-store' });
+      if (!r.ok) return;
+      const novos = await r.json();
+      if (validarDados(novos).length || !novos.eventos.length) return;
+      garantirConfiguracao(novos);
+      if ((novos.actualizado || '') >= (appState.publicados?.actualizado || '')) {
+        appState.publicados = novos;
+        if (!haRascunho() || !appState.edicao) {
+          appState.dados = structuredClone(appState.publicados);
+          appState.dados.eventos.sort(ordenar);
+        }
+        limparCacheFeriados();
+      }
+    }
+    const ag = new Date();
+    appState.kioskActualizadoEm = `${pad(ag.getHours())}:${pad(ag.getMinutes())}`;
+    if (vista.sep === 'kiosk') renderKiosk();
+  } catch { /* ignora erro transitório */ }
+}
+
 function render() {
   const isKiosk = vista.sep === 'kiosk';
   document.body.classList.toggle('edicao', appState.edicao);
@@ -538,6 +600,8 @@ function render() {
     else a.removeAttribute('aria-current');
   }
   clearInterval(timerKiosk);
+  clearInterval(timerKioskDados);
+  if (!isKiosk) libertarWakeLock();
   const s = vista.sep;
   if (s === 'inicio') renderInicio();
   else if (s === 'calendario') renderCalendario();
@@ -548,13 +612,19 @@ function render() {
   else if (s === 'definicoes') renderDefinicoes(VERSAO_APP, DATA_VERSAO);
   else if (s === 'kiosk') {
     renderKiosk();
+    activarWakeLock();
     timerKiosk = setInterval(() => { if (vista.sep === 'kiosk') renderKiosk(); }, 30000);
+    timerKioskDados = setInterval(() => { if (vista.sep === 'kiosk') refrescarDadosKiosk(); }, 300000);
   }
 }
 registarRender(render);
 
 function irPara() {
   const [h, sub = ''] = location.hash.slice(1).split('/');
+  if (h === 'conteudo') {
+    main.focus();
+    return;
+  }
   if (h === 'ev' && sub) {
     vista.sep = 'inicio';
     render();
@@ -581,7 +651,16 @@ document.addEventListener('click', async (ev) => {
   }
   if ('abrirPesquisa' in d) return abrirPesquisa();
   if ('atalhos' in d) return abrirAtalhos();
-  if ('sairKiosk' in d) { location.hash = 'inicio'; return; }
+  if ('sairKiosk' in d) {
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    location.hash = 'inicio';
+    return;
+  }
+  if ('kioskFullscreen' in d) {
+    if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+    else document.documentElement.requestFullscreen?.().catch(() => avisar('Ecrã inteiro não disponível neste navegador.'));
+    return;
+  }
   if ('toggleHero' in d) {
     appState.heroCompacto = !appState.heroCompacto;
     guardarOpcao(CHAVE_HERO_COMPACTO, appState.heroCompacto ? '1' : '0');
@@ -597,24 +676,20 @@ document.addEventListener('click', async (ev) => {
   }
   if ('resumoSemana' in d) {
     const { inicio, fim } = inicioFimSemanaActual();
-    await navigator.clipboard?.writeText(formatarResumoSemana(appState.dados.eventos, inicio, fim, BASE_PUBLICA)).catch(() => {});
-    return avisar('Resumo da semana copiado (pronto para WhatsApp ou email).');
+    return copiarTexto(formatarResumoSemana(appState.dados.eventos, inicio, fim, BASE_PUBLICA), 'Resumo da semana copiado (pronto para WhatsApp ou email).');
   }
   if (d.pedirTema) {
     const e = appState.dados.eventos.find((x) => x.id === d.pedirTema);
     if (!e) return;
-    await navigator.clipboard?.writeText(formatarPedidoTema(e, BASE_PUBLICA)).catch(() => {});
-    return avisar('Mensagem de pedido de tema copiada.');
+    return copiarTexto(formatarPedidoTema(e, BASE_PUBLICA), 'Mensagem de pedido de tema copiada.');
   }
   if (d.anuncio) {
     const e = appState.dados.eventos.find((x) => x.id === d.anuncio);
     if (!e) return;
-    await navigator.clipboard?.writeText(formatarAnuncio(e)).catch(() => {});
-    return avisar('Anúncio copiado (pronto a colar no WhatsApp ou email).');
+    return copiarTexto(formatarAnuncio(e), 'Anúncio copiado (pronto a colar no WhatsApp ou email).');
   }
   if (d.copiarEv) {
-    await navigator.clipboard?.writeText(linkEvento(d.copiarEv)).catch(() => {});
-    return avisar('Ligação directa da sessão copiada.');
+    return copiarTexto(linkEvento(d.copiarEv), 'Ligação directa da sessão copiada.');
   }
   if (d.estadoRapido && d.evId) {
     const lista = appState.dados.eventos.map((x) => (x.id === d.evId ? { ...x, estado: d.estadoRapido } : x));
@@ -645,7 +720,7 @@ document.addEventListener('click', async (ev) => {
   }
   if ('carregarHistorico' in d) {
     const f = $('[data-form-github]');
-    const g = { repo: f.repo.value.trim(), ramo: f.ramo.value.trim(), caminho: f.caminho.value.trim(), token: f.token.value.trim() };
+    const g = { repo: f.repo.value.trim(), ramo: f.ramo.value.trim(), caminho: f.caminho.value.trim(), token: f.token.value.trim() || configGithub().token };
     t.disabled = true;
     try {
       appState.historicoGithub = await listarHistoricoGithub(g);
@@ -665,9 +740,10 @@ document.addEventListener('click', async (ev) => {
     );
     if (!ok) return;
     const f = $('[data-form-github]');
-    const g = { repo: f.repo.value.trim(), ramo: f.ramo.value.trim(), caminho: f.caminho.value.trim(), token: f.token.value.trim() };
+    const g = { repo: f.repo.value.trim(), ramo: f.ramo.value.trim(), caminho: f.caminho.value.trim(), token: f.token.value.trim() || configGithub().token };
     try {
       const versao = await carregarVersaoGithub(g, d.restaurarSha);
+      garantirConfiguracao(versao);
       appState.dados = versao;
       guardar(appState.dados.eventos, `Versão ${d.restaurarSha.slice(0, 7)} restaurada para o rascunho local.`);
     } catch (err) {
@@ -741,11 +817,13 @@ document.addEventListener('click', async (ev) => {
   if (d.editar) return mostrarFormulario(d.editar);
   if (d.duplicar) {
     const o = appState.dados.eventos.find((x) => x.id === d.duplicar);
+    if (!o) return;
     const { id, ...resto } = o;
-    return mostrarFormulario(null, null, { ...resto, estado: 'planeada' });
+    return mostrarFormulario(null, null, { ...resto, data: iso(somarDias(deIso(o.data), 7)), estado: 'planeada' });
   }
   if (d.eliminar) {
     const e = appState.dados.eventos.find((x) => x.id === d.eliminar);
+    if (!e) return;
     const ok = await confirmarDialogo(
       'Eliminar actividade?',
       `Eliminar «${tituloEvento(e)}» de ${fmtCurta(e.data)}?\n\nEm alternativa, pode marcá-la como cancelada.`,
@@ -759,14 +837,14 @@ document.addEventListener('click', async (ev) => {
   if ('removerLinha' in d) return t.closest('.linha-din').remove();
   if (d.acrescentar) return t.insertAdjacentHTML('beforebegin', d.acrescentar === 'orador' ? linhaOrador() : linhaAnexo());
   if (d.copiar) {
-    await navigator.clipboard?.writeText(d.copiar).catch(() => {});
-    return avisar('Endereço copiado.');
+    return copiarTexto(d.copiar, 'Endereço copiado.');
   }
   if ('icsTodas' in d) return exportarIcs(appState.dados.eventos, 'actividades-area-c.ics');
   if ('icsFiltro' in d) return exportarIcs(eventosFiltrados(), 'actividades-area-c.ics');
   if (d.icsTipo) return exportarIcs(appState.dados.eventos.filter((e) => e.tipo === d.icsTipo), `actividades-${d.icsTipo}.ics`);
   if (d.icsUm) {
     const e = appState.dados.eventos.find((x) => x.id === d.icsUm);
+    if (!e) return;
     return exportarIcs([e], `${e.id}.ics`);
   }
   if ('pdf' in d) return abrirPdf(d.pdf);
@@ -776,9 +854,11 @@ document.addEventListener('click', async (ev) => {
     return;
   }
   if ('esquecerToken' in d) {
-    sessionStorage.removeItem(CHAVE_TOKEN_SESSAO);
-    const { token: _t, ...resto } = JSON.parse(localStorage.getItem(CHAVE_GITHUB) || '{}');
-    localStorage.setItem(CHAVE_GITHUB, JSON.stringify(resto));
+    try {
+      sessionStorage.removeItem(CHAVE_TOKEN_SESSAO);
+      const { token: _t, ...resto } = JSON.parse(localStorage.getItem(CHAVE_GITHUB) || '{}');
+      localStorage.setItem(CHAVE_GITHUB, JSON.stringify(resto));
+    } catch { /* ignora erro de armazenamento */ }
     render();
     return avisar('Token esquecido neste dispositivo.');
   }
@@ -792,11 +872,13 @@ document.addEventListener('click', async (ev) => {
       { perigo: true, confirmarTexto: 'Descartar' },
     );
     if (!ok) return;
-    localStorage.removeItem(CHAVE_RASCUNHO);
-    localStorage.removeItem(CHAVE_BASE);
+    try {
+      localStorage.removeItem(CHAVE_RASCUNHO);
+      localStorage.removeItem(CHAVE_BASE);
+      sessionStorage.removeItem(CHAVE_UNDO);
+    } catch { /* ignora */ }
     appState.pilhaDesfazer.length = 0;
-    try { sessionStorage.removeItem('actividades-undo'); } catch { /* ignora */ }
-    appState.dados = structuredClone(appState.publicados);
+    appState.dados = garantirConfiguracao(structuredClone(appState.publicados));
     limparCacheFeriados();
     actualizarFaixa();
     return render();
@@ -812,12 +894,31 @@ document.addEventListener('click', async (ev) => {
     }
     return;
   }
+  if (d.restaurarRemovida) {
+    garantirConfiguracao(appState.dados);
+    appState.dados.configuracao.datasRemovidas = appState.dados.configuracao.datasRemovidas.filter((x) => x !== d.restaurarRemovida);
+    return guardar(null, 'Data removida da lista de exclusões.');
+  }
+  if ('limparRemovidas' in d) {
+    const ok = await confirmarDialogo(
+      'Limpar datas excluídas?',
+      'Ao limpar a lista de exclusões, a próxima geração de sessões periódicas poderá recriar sessões anteriormente apagadas.',
+      { perigo: true, confirmarTexto: 'Limpar lista' },
+    );
+    if (!ok) return;
+    garantirConfiguracao(appState.dados);
+    appState.dados.configuracao.datasRemovidas = [];
+    return guardar(null, 'Lista de datas excluídas limpa.');
+  }
   if (d.removerPausa !== undefined) {
-    appState.dados.configuracao.pausas.splice(Number(d.removerPausa), 1);
+    const pausas = appState.dados.configuracao?.pausas;
+    if (!Array.isArray(pausas) || !pausas[Number(d.removerPausa)]) return;
+    pausas.splice(Number(d.removerPausa), 1);
     return guardar();
   }
   if (d.cancelarPausa !== undefined) {
-    const p = appState.dados.configuracao.pausas[Number(d.cancelarPausa)];
+    const p = appState.dados.configuracao?.pausas?.[Number(d.cancelarPausa)];
+    if (!p) return;
     const alvo = appState.dados.eventos.filter((e) => ['clinica', 'externa', 'mensal'].includes(e.tipo) && e.data >= p.inicio && e.data <= p.fim && e.estado === 'planeada');
     if (!alvo.length) return avisar('Não há sessões planeadas nesse período.');
     const ok = await confirmarDialogo('Cancelar sessões da pausa?', `Marcar ${alvo.length} sessão(ões) periódica(s) desse período como canceladas?`, { perigo: true, confirmarTexto: 'Cancelar sessões' });
@@ -826,7 +927,9 @@ document.addEventListener('click', async (ev) => {
     return guardar(appState.dados.eventos.map((e) => (ids.has(e.id) ? { ...e, estado: 'cancelada', notas: (e.notas ? e.notas + ' ' : '') + `Período de pausa${p.nome ? ': ' + p.nome : ''}.` } : e)), 'Sessões canceladas.');
   }
   if (d.removerFeriado !== undefined) {
-    appState.dados.configuracao.feriadosAdicionais.splice(Number(d.removerFeriado), 1);
+    const fers = appState.dados.configuracao?.feriadosAdicionais;
+    if (!Array.isArray(fers) || !fers[Number(d.removerFeriado)]) return;
+    fers.splice(Number(d.removerFeriado), 1);
     return guardar();
   }
 });
@@ -854,7 +957,7 @@ document.addEventListener('dragover', (ev) => {
   document.querySelectorAll('.drop-alvo').forEach((n) => { if (n !== alvo) n.classList.remove('drop-alvo'); });
   alvo.classList.add('drop-alvo');
 });
-document.addEventListener('drop', (ev) => {
+document.addEventListener('drop', async (ev) => {
   if (!dragEventoId) return;
   const alvo = ev.target.closest?.('[data-drop-data]');
   if (!alvo) return;
@@ -865,6 +968,16 @@ document.addEventListener('drop', (ev) => {
   document.querySelectorAll('.drop-alvo').forEach((n) => n.classList.remove('drop-alvo'));
   const orig = appState.dados.eventos.find((x) => x.id === id);
   if (!orig || orig.data === novaData) return;
+  const avisosDrop = [];
+  if (DIA_ESPERADO[orig.tipo] !== undefined && deIso(novaData).getDay() !== DIA_ESPERADO[orig.tipo]) {
+    avisosDrop.push(`Esta actividade costuma realizar-se à ${['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta'][DIA_ESPERADO[orig.tipo]]}-feira.`);
+  }
+  const fer = feriadosMapa().get(novaData);
+  if (fer) avisosDrop.push(`O dia escolhido (${fmtCurta(novaData)}) é ${fer.nome}.`);
+  if (avisosDrop.length) {
+    const ok = await confirmarDialogo('Confirmar mudança de data?', `${avisosDrop.join('\n')}\n\nDeseja mesmo mover «${tituloEvento(orig)}» para ${fmtLonga(novaData)}?`, { confirmarTexto: 'Mover mesmo assim' });
+    if (!ok) return;
+  }
   if (orig.tipo === 'externa') {
     try {
       const novaLista = moverExterna(appState.dados.eventos, id, novaData, appState.dados.configuracao);
@@ -932,7 +1045,7 @@ document.addEventListener('change', (ev) => {
         const novo = JSON.parse(txt);
         const erros = validarDados(novo);
         if (erros.length) throw new Error(`${erros.slice(0, 4).join('; ')}${erros.length > 4 ? ` (e mais ${erros.length - 4})` : ''}`);
-        appState.dados = { configuracao: appState.dados.configuracao, ...novo };
+        appState.dados = garantirConfiguracao({ configuracao: appState.dados.configuracao, ...novo });
         guardar(appState.dados.eventos, `Importadas ${appState.dados.eventos.length} actividades.`);
       } catch (err) {
         avisar('Ficheiro inválido: ' + err.message);
@@ -965,11 +1078,18 @@ document.addEventListener('change', (ev) => {
   }
 });
 
-// Tauri: abrir ligações externas no navegador do sistema
+// Skip-link: focar o conteúdo sem alterar o hash da página
+document.querySelector('.saltar')?.addEventListener('click', (ev) => {
+  ev.preventDefault();
+  main.focus();
+  main.scrollIntoView({ behavior: 'smooth' });
+});
+
+// Tauri: abrir ligações externas e webcal:// no navegador/calendário do sistema
 document.addEventListener('click', (ev) => {
   const a = ev.target.closest?.('a[href]');
   const abrir = window.__TAURI__?.opener?.openUrl;
-  if (a && abrir && /^(https?:|mailto:)/.test(a.href)) {
+  if (a && abrir && /^(https?:|mailto:|webcal:)/.test(a.href)) {
     ev.preventDefault();
     abrir(a.href).catch(() => {});
   }
@@ -980,18 +1100,21 @@ document.addEventListener('click', async (ev) => {
   if (!b) return;
   if (b.hasAttribute('data-copiar-info')) {
     const texto = [...main.querySelectorAll('dl.tecnico dt')].map((dt) => `${dt.textContent}: ${dt.nextElementSibling.textContent}`).join('\n');
-    try {
-      await navigator.clipboard.writeText(`Actividades Formativas e Científicas\n${texto}`);
-      avisar('Informação técnica copiada.');
-    } catch {
-      avisar('Não foi possível copiar automaticamente. Seleccione o texto e copie.');
-    }
-    return;
+    return copiarTexto(`Actividades Formativas e Científicas\n${texto}`, 'Informação técnica copiada.');
   }
   appState.edicao = !appState.edicao;
-  localStorage.setItem(CHAVE_EDICAO, appState.edicao ? '1' : '0');
-  if (appState.edicao && haRascunho()) appState.dados = JSON.parse(localStorage.getItem(CHAVE_RASCUNHO));
-  if (!appState.edicao) appState.dados = structuredClone(appState.publicados);
+  try { localStorage.setItem(CHAVE_EDICAO, appState.edicao ? '1' : '0'); } catch { /* ignora */ }
+  if (appState.edicao && haRascunho()) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(CHAVE_RASCUNHO));
+      if (validarDados(parsed).length === 0) appState.dados = garantirConfiguracao(parsed);
+      else throw new Error('inválido');
+    } catch {
+      appState.dados = garantirConfiguracao(structuredClone(appState.publicados));
+      avisar('O rascunho local estava inválido; foram carregados os dados publicados.');
+    }
+  }
+  if (!appState.edicao) appState.dados = garantirConfiguracao(structuredClone(appState.publicados));
   limparCacheFeriados();
   actualizarFaixa();
   avisar(appState.edicao ? 'Modo de edição activo.' : 'Modo de consulta.');
@@ -1032,7 +1155,7 @@ document.addEventListener('keydown', (ev) => {
       }
     }
   }
-  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('[role="button"][data-ev], [role="button"][data-dia]')) {
+  if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches?.('[role="button"][data-ev], [role="button"][data-dia], [role="button"][data-ir], [role="button"][data-estat-mes], [role="button"][data-abrir-fechar-passadas]')) {
     ev.preventDefault();
     ev.target.click();
   }
@@ -1041,9 +1164,11 @@ document.addEventListener('keydown', (ev) => {
 document.addEventListener('input', (ev) => {
   const k = ev.target.dataset.campoVista;
   if (k === 'pesquisa' || k === 'arquivoQ') {
+    const sepAtual = vista.sep;
     vista[k] = ev.target.value;
     clearTimeout(vista.tp);
     vista.tp = setTimeout(() => {
+      if (vista.sep !== sepAtual || dialogo.open) return;
       const pos = ev.target.selectionStart;
       render();
       const i = $(`[data-campo-vista="${k}"]`);
@@ -1064,13 +1189,25 @@ document.addEventListener('submit', async (ev) => {
     const orig = appState.dados.eventos.find((x) => x.id === id);
     if (!orig) return;
     const upd = { ...orig, titulo: f.titulo.value.trim(), estado: f.estado.value };
-    if (orig.tipo === 'clinica' && f.setorResponsavel) upd.setorResponsavel = f.setorResponsavel.value;
-    else if ((orig.tipo === 'mensal' || orig.tipo === 'caml') && f.areaResponsavel) upd.areaResponsavel = f.areaResponsavel.value;
-    else if (f.local) upd.local = f.local.value.trim();
+    if (orig.tipo === 'clinica' && f.setorResponsavel) {
+      upd.setorResponsavel = f.setorResponsavel.value;
+      if (upd.setorResponsavel !== 'Outro') upd.setorOutro = '';
+    } else if ((orig.tipo === 'mensal' || orig.tipo === 'caml') && f.areaResponsavel) {
+      upd.areaResponsavel = f.areaResponsavel.value;
+      if (upd.areaResponsavel !== 'Outro') upd.areaOutra = '';
+    } else if (f.local) upd.local = f.local.value.trim();
     if (f.orador1) {
       const nome = f.orador1.value.trim();
+      const nomeAntigo = (orig.oradores?.[0]?.nome || '').trim();
       const resto = (orig.oradores || []).slice(1);
-      upd.oradores = nome ? [{ nome, grau: orig.oradores?.[0]?.grau || '' }, ...resto] : resto;
+      if (!nome) {
+        upd.oradores = resto;
+      } else if (nome.toLocaleLowerCase('pt-PT') === nomeAntigo.toLocaleLowerCase('pt-PT')) {
+        upd.oradores = [{ nome, grau: orig.oradores?.[0]?.grau || '' }, ...resto];
+      } else {
+        const membro = (appState.dados.equipa || []).find((m) => m.nome.trim().toLocaleLowerCase('pt-PT') === nome.toLocaleLowerCase('pt-PT'));
+        upd.oradores = [{ nome, grau: membro?.grau || '' }, ...resto];
+      }
     }
     dialogo.close();
     return guardar(appState.dados.eventos.map((x) => (x.id === id ? upd : x)), 'Sessão actualizada.');
@@ -1124,20 +1261,38 @@ document.addEventListener('submit', async (ev) => {
     appState.dados.configuracao.feriadosAdicionais.sort((a, b) => a.data.localeCompare(b.data));
     return guardar(null, 'Dia acrescentado.');
   }
+  if ('formDefaults' in f.dataset) {
+    garantirConfiguracao(appState.dados);
+    const novosH = {};
+    const novosL = {};
+    for (const t of TIPOS_SESSAO) {
+      const ini = f[`ini-${t}`]?.value || '';
+      const fim = f[`fim-${t}`]?.value || '';
+      if (!ini || !fim || fim <= ini) return avisar(`Horário inválido para ${TIPOS[t].curto}: a hora de fim deve ser posterior à de início.`);
+      novosH[t] = { inicio: ini, fim };
+      novosL[t] = (f[`loc-${t}`]?.value || '').trim();
+    }
+    appState.dados.configuracao.horarios = novosH;
+    appState.dados.configuracao.localPorDefeito = novosL;
+    return guardar(null, 'Horários e locais por defeito guardados.');
+  }
   if ('formGithub' in f.dataset) {
-    const g = { repo: f.repo.value.trim(), ramo: f.ramo.value.trim(), caminho: f.caminho.value.trim(), token: f.token.value.trim() };
+    const tokenInput = f.token.value.trim();
+    const g = { repo: f.repo.value.trim(), ramo: f.ramo.value.trim(), caminho: f.caminho.value.trim(), token: tokenInput || configGithub().token };
     const nota = f.nota?.value?.trim() || '';
     const lembrar = f.lembrar.checked;
     if (!haRascunho()) return avisar('Não há alterações por publicar.');
-    localStorage.setItem(CHAVE_GITHUB, JSON.stringify({ repo: g.repo, ramo: g.ramo, caminho: g.caminho }));
+    try { localStorage.setItem(CHAVE_GITHUB, JSON.stringify({ repo: g.repo, ramo: g.ramo, caminho: g.caminho })); } catch { /* ignora */ }
     if (!g.token) return avisar('Indique o token de acesso.');
     const b = f.querySelector('button[type="submit"]');
     b.disabled = true;
     b.textContent = 'A publicar…';
     try {
       await publicarGithub(g, nota);
-      sessionStorage.setItem(CHAVE_TOKEN_SESSAO, g.token);
-      if (lembrar) localStorage.setItem(CHAVE_GITHUB, JSON.stringify({ repo: g.repo, ramo: g.ramo, caminho: g.caminho, token: g.token }));
+      try {
+        sessionStorage.setItem(CHAVE_TOKEN_SESSAO, g.token);
+        if (lembrar) localStorage.setItem(CHAVE_GITHUB, JSON.stringify({ repo: g.repo, ramo: g.ramo, caminho: g.caminho, token: g.token }));
+      } catch { /* ignora */ }
       actualizarFaixa();
       render();
       avisar('Publicado. A página pública actualiza-se dentro de 1 a 2 minutos.');
@@ -1166,7 +1321,20 @@ $('#btn-instalar').addEventListener('click', async () => {
   pedidoInstalacao = null;
   $('#btn-instalar').hidden = true;
 });
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  const tinhaControlador = !!navigator.serviceWorker.controller;
+  let avisouSw = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!tinhaControlador || avisouSw) return;
+    avisouSw = true;
+    const f = $('#faixa-update');
+    if (f) {
+      f.innerHTML = `Nova versão da aplicação pronta. <button type="button" class="btn" data-recarregar-dados>Actualizar agora</button><button type="button" class="btn" data-fechar-update="">Mais tarde</button>`;
+      f.hidden = false;
+    }
+  });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 
 let larguraAnterior = window.innerWidth;
 window.addEventListener('resize', () => {
@@ -1227,8 +1395,10 @@ async function actualizarOnline() {
 
 async function verificarDadosNovosPwa() {
   if (window.__DADOS_EMBUTIDOS__ || !navigator.onLine || location.protocol === 'file:') return;
+  if (Date.now() - appState.ultimoCheckPwa < 60000) return;
+  appState.ultimoCheckPwa = Date.now();
   try {
-    const r = await fetch(`data/actividades.json?_=${Date.now()}`, { cache: 'no-store' });
+    const r = await fetch('data/actividades.json', { cache: 'no-store' });
     if (!r.ok) return;
     const rem = await r.json();
     if (rem?.actualizado && appState.publicados?.actualizado && rem.actualizado > appState.publicados.actualizado) {

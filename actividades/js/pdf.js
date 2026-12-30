@@ -7,7 +7,7 @@ import { qrSvg } from './qr.js';
 import {
   appState, vista, $, dialogo, esc, anos, anoPorDefeito, feriadosMapa,
   fmtDiaMes, fmtLonga, nomeMes, DIAS, inicioSemana, cor, nomeCurto, respTexto, oradoresTexto,
-  TIPOS_SESSAO, BASE_PUBLICA, linkEvento, abrirDialogo, avisar, unicosOrdenados, htmlDatalist, contagem,
+  TIPOS_SESSAO, BASE_PUBLICA, linkEvento, abrirDialogo, avisar, unicosOrdenados, htmlDatalist, contagem, iconeAppUrl,
 } from './state.js';
 
 const SIMB_ESTADO = { planeada: '○', realizada: '✔', adiada: '↷', cancelada: '✖' };
@@ -16,7 +16,7 @@ export function htmlCabImpressao(titulo, subtitulo) {
   const qr = qrSvg(BASE_PUBLICA, { tamanhoPx: 64, rotulo: 'Abrir online' });
   return `<header class="cab-imp">
     <div class="cab-imp-esq">
-      <img src="icons/icone-192.png" alt="" width="54" height="54">
+      <img src="${esc(iconeAppUrl())}" alt="" width="54" height="54">
       <div><h1>${esc(titulo)}</h1><p>Serviço de Medicina Interna · Área C · ULS Santa Maria</p><p class="fil">${esc(subtitulo)}</p></div>
     </div>
     ${qr ? `<div class="cab-imp-qr">${qr}<span>Ver online / Subscrever</span></div>` : ''}
@@ -31,8 +31,10 @@ export function imprimirHtml(html) {
     document.body.append(c);
   }
   c.innerHTML = html;
+  document.documentElement.dataset.aImprimir = '1';
   document.body.classList.add('a-imprimir');
   const limpar = () => {
+    delete document.documentElement.dataset.aImprimir;
     document.body.classList.remove('a-imprimir');
     window.removeEventListener('afterprint', limpar);
   };
@@ -107,7 +109,7 @@ export function construirImpressao({ ano, meses, tipos, canceladas }) {
   const legenda = `<div class="leg-imp">${TIPOS_SESSAO.filter((t) => tipos.includes(t)).map((t) => `<span><i class="pt" style="background:${TIPOS[t].cor}"></i>${esc(TIPOS[t].nome)}</span>`).join('')}
     <span><b class="es realizada">✔</b> Realizada</span><span><b class="es planeada">○</b> Planeada</span><span><b class="es adiada">↷</b> Adiada</span><span><b class="es cancelada">✖</b> Cancelada</span><span>⚑ Feriado</span></div>`;
   const sub = `Meses: ${mesesTxt} · Tipos: ${tiposTxt} · ${evs.length} sessões · Emitido em ${new Intl.DateTimeFormat('pt-PT', { dateStyle: 'long' }).format(new Date())}`;
-  return `${htmlCabImpressao(`Actividades Formativas e Científicas — ${ano}`, sub)}${legenda}${corpo || '<p class="v">Sem sessões para os critérios escolhidos.</p>'}`;
+  return `<div class="imp-paisagem">${htmlCabImpressao(`Actividades Formativas e Científicas — ${ano}`, sub)}${legenda}${corpo || '<p class="v">Sem sessões para os critérios escolhidos.</p>'}</div>`;
 }
 
 export function construirCalendarioImpressao({ ano, meses, tipos, canceladas }) {
@@ -142,7 +144,7 @@ export function construirCalendarioImpressao({ ano, meses, tipos, canceladas }) 
       return `<section class="cal-imp-pagina">${htmlCabImpressao(tituloMes.charAt(0).toUpperCase() + tituloMes.slice(1), sub)}<div class="cal-imp-grelha">${celulas}</div>${legenda}</section>`;
     })
     .join('');
-  return paginas || '<p class="v">Sem meses seleccionados.</p>';
+  return `<div class="imp-paisagem">${paginas || '<p class="v">Sem meses seleccionados.</p>'}</div>`;
 }
 
 export function construirResumoOrador({ nome, ano }) {
@@ -161,7 +163,7 @@ export function construirResumoOrador({ nome, ano }) {
       <td class="s"><span class="es ${e.estado}">${SIMB_ESTADO[e.estado] || ''}</span> ${esc(ESTADOS[e.estado])}</td>
     </tr>`)
     .join('');
-  return `${htmlCabImpressao('Declaração / Resumo de Actividades Formativas e Científicas', `${nome}${grau ? ` · ${grau}` : ''} · ${periodo}`)}
+  return `<div class="imp-retrato">${htmlCabImpressao('Declaração / Resumo de Actividades Formativas e Científicas', `${nome}${grau ? ` · ${grau}` : ''} · ${periodo}`)}
     <div class="resumo-kpis">
       <div class="resumo-kpi"><b>${todas.length}</b><span>Total de participações</span></div>
       <div class="resumo-kpi"><b>${apresentacoes}</b><span>Como orador</span></div>
@@ -173,16 +175,16 @@ export function construirResumoOrador({ nome, ano }) {
     <div class="resumo-declaracao">
       <p>Este resumo lista as participações formativas e científicas registadas no programa oficial da Área C do Serviço de Medicina Interna (ULS Santa Maria), podendo ser utilizado para instrução curricular ou avaliação de internato. <b>Não contém dados clínicos de doentes.</b></p>
       <div class="resumo-assinatura"><span>Coordenação da Área C / Serviço de Medicina Interna</span><span>Emitido em ${esc(hojeTxt)}</span></div>
-    </div>`;
+    </div></div>`;
 }
 
 export function construirCartazEvento(e) {
   const link = linkEvento(e.id);
   const qr = qrSvg(link, { tamanhoPx: 140, rotulo: 'Código QR para abrir esta sessão' });
   const r = responsavel(e);
-  return `<section class="cartaz-imp" style="--c:${cor(e)}">
+  return `<div class="imp-retrato"><section class="cartaz-imp" style="--c:${cor(e)}">
     <div class="cartaz-topo">
-      <img src="icons/icone-192.png" alt="" width="56" height="56">
+      <img src="${esc(iconeAppUrl())}" alt="" width="56" height="56">
       <div style="text-align:left"><strong>Serviço de Medicina Interna · Área C</strong><br><span style="color:#555;font-size:10pt">ULS Santa Maria · Actividades Formativas e Científicas</span></div>
     </div>
     <div class="cartaz-tipo">${esc(TIPOS[e.tipo].nome)}${r?.valor ? ` · ${esc(r.valor)}` : ''}</div>
@@ -195,7 +197,7 @@ export function construirCartazEvento(e) {
     ${e.local ? `<p class="cartaz-meta"><b>Local:</b> ${esc(e.local)}</p>` : ''}
     ${e.ligacao && urlSegura(e.ligacao) ? `<p class="cartaz-meta"><b>Ligação:</b> ${esc(e.ligacao)}</p>` : ''}
     ${qr ? `<div class="cartaz-qr">${qr}<span>Leia o código QR para ver os detalhes e adicionar ao calendário</span></div>` : ''}
-  </section>`;
+  </section></div>`;
 }
 
 export function gerarRelatorioAnualPdf(ano) {
@@ -213,7 +215,7 @@ export function gerarRelatorioAnualPdf(ano) {
   }
   const topOradores = [...oradores].sort((a, b) => b[1] - a[1]).slice(0, 12);
   const topTags = [...tags].sort((a, b) => b[1] - a[1]).slice(0, 12);
-  const html = `${htmlCabImpressao(`Relatório Anual de Actividades — ${ano}`, `Medicina Interna, Área C · ULS Santa Maria · Emitido em ${hojeTxt}`)}
+  const html = `<div class="imp-retrato">${htmlCabImpressao(`Relatório Anual de Actividades — ${ano}`, `Medicina Interna, Área C · ULS Santa Maria · Emitido em ${hojeTxt}`)}
     <div class="resumo-kpis">
       <div class="resumo-kpi"><b>${tot.total - tot.cancelada}</b><span>Previstas (activas)</span></div>
       <div class="resumo-kpi"><b>${tot.realizada}</b><span>Realizadas</span></div>
@@ -262,7 +264,7 @@ export function gerarRelatorioAnualPdf(ano) {
         </tr>`).join('')}
       </tbody></table>
     </div>
-    <div class="resumo-rodape"><span>Relatório gerado automaticamente a partir do registo da Área C (ULS Santa Maria). Sem dados de doentes.</span><span>Emitido em ${esc(hojeTxt)}</span></div>`;
+    <div class="resumo-rodape"><span>Relatório gerado automaticamente a partir do registo da Área C (ULS Santa Maria). Sem dados de doentes.</span><span>Emitido em ${esc(hojeTxt)}</span></div></div>`;
   imprimirHtml(html);
 }
 

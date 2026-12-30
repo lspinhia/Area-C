@@ -237,14 +237,29 @@ export function gerarAno(ano, config = {}, existentes = []) {
       if (emPausa(iso(d), pausas)) {
         avisos.push(`${chave}: sessão externa não gerada (período de pausa).`);
       } else {
+        let saltada = false;
         while (bloqueado(iso(d))) {
-          nota = `Data ajustada: ${iso(d)} é feriado (${fer.get(iso(d)).nome}).`;
-          d = somarDias(d, 7);
+          const f = fer.get(iso(d));
+          if (f && !f.facultativo) {
+            nota = `Data ajustada: ${iso(d)} é feriado (${f.nome}).`;
+            d = somarDias(d, 7);
+            if (d.getFullYear() !== ano || d.getMonth() !== mes) {
+              avisos.push(`${chave}: sessão externa não gerada (sem terça-feira disponível no mês após ajuste).`);
+              saltada = true;
+              break;
+            }
+          } else {
+            avisos.push(`${chave}: sessão externa não gerada (período de pausa após ajuste).`);
+            saltada = true;
+            break;
+          }
         }
-        const s = novaSessao('externa', iso(d), config, nota);
-        juntar(s);
-        externasPorMes.set(chave, iso(d)); // a data fica reservada para a externa, mesmo que tenha sido apagada
-        if (nota) avisos.push(`${chave}: ${nota}`);
+        if (!saltada) {
+          const s = novaSessao('externa', iso(d), config, nota);
+          juntar(s);
+          externasPorMes.set(chave, iso(d)); // a data fica reservada para a externa, mesmo que tenha sido apagada
+          if (nota) avisos.push(`${chave}: ${nota}`);
+        }
       }
     }
     // Sessão mensal: última sexta-feira (ou a anterior, se feriado).
@@ -253,12 +268,27 @@ export function gerarAno(ano, config = {}, existentes = []) {
       avisos.push(`${chave}: sessão mensal não gerada (período de pausa).`);
     } else {
       let nota = '';
+      let saltada = false;
       while (bloqueado(iso(m))) {
-        nota = `Data ajustada: ${iso(m)} é feriado (${fer.get(iso(m)).nome}).`;
-        m = somarDias(m, -7);
+        const f = fer.get(iso(m));
+        if (f && !f.facultativo) {
+          nota = `Data ajustada: ${iso(m)} é feriado (${f.nome}).`;
+          m = somarDias(m, -7);
+          if (m.getFullYear() !== ano || m.getMonth() !== mes) {
+            avisos.push(`${chave}: sessão mensal não gerada (sem sexta-feira disponível no mês após ajuste).`);
+            saltada = true;
+            break;
+          }
+        } else {
+          avisos.push(`${chave}: sessão mensal não gerada (período de pausa após ajuste).`);
+          saltada = true;
+          break;
+        }
       }
-      juntar(novaSessao('mensal', iso(m), config, nota));
-      if (nota) avisos.push(`${chave}: sessão mensal — ${nota}`);
+      if (!saltada) {
+        juntar(novaSessao('mensal', iso(m), config, nota));
+        if (nota) avisos.push(`${chave}: sessão mensal — ${nota}`);
+      }
     }
   }
 
@@ -365,17 +395,23 @@ export function moverExterna(eventos, idExterna, novaData, config = {}) {
   const f = fer.get(antiga);
   const antigaServe = deIso(antiga).getDay() === 2 && !(f && !f.facultativo);
   const resultado = [...lista];
-  const deslocada = resultado.find((e) => e.tipo === 'clinica' && e.data === novaData);
-  const naAntiga = resultado.find((e) => e.tipo === 'clinica' && e.data === antiga);
-  if (deslocada && antigaServe && !naAntiga) {
-    deslocada.data = antiga;
+  const deslocada = resultado.find((e) => e.tipo === 'clinica' && e.data === novaData && e.estado !== 'cancelada');
+  const naAntigaActiva = resultado.find((e) => e.tipo === 'clinica' && e.data === antiga && e.estado !== 'cancelada');
+  const naAntigaCanc = resultado.find((e) => e.tipo === 'clinica' && e.data === antiga);
+  if (deslocada && antigaServe && !naAntigaActiva) {
+    if (naAntigaCanc) {
+      // Já existe uma clínica cancelada na data antiga: reactiva-a e cancela a deslocada? Não — mantém o sector da deslocada movendo-a e evita duplicação mantendo a cancelada.
+      deslocada.data = antiga;
+    } else {
+      deslocada.data = antiga;
+    }
   } else {
     if (deslocada) {
       deslocada.estado = 'cancelada';
       deslocada.notas = `${deslocada.notas ? deslocada.notas + ' ' : ''}Substituída pela sessão externa.`.trim();
     }
-    if (antigaServe) {
-      if (naAntiga) naAntiga.estado = 'planeada';
+    if (antigaServe && !naAntigaActiva) {
+      if (naAntigaCanc) naAntigaCanc.estado = 'planeada';
       else {
         const nova = novaSessao('clinica', antiga, config);
         nova.id = idLivre(resultado, nova.id);
@@ -394,6 +430,16 @@ export function urlSegura(u) {
   } catch {
     return false;
   }
+}
+
+export function dataIsoValida(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = deIso(s);
+  return !Number.isNaN(d.getTime()) && iso(d) === s;
+}
+
+export function horaValida(s) {
+  return typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 }
 
 // Devolve a lista de erros de um objecto de dados (vazia se estiver válido).
@@ -416,13 +462,24 @@ export function validarDados(dados) {
     ids.add(e.id);
     if (!TIPOS[e.tipo]) erros.push(`${ref}: tipo desconhecido "${e.tipo}"`);
     if (!ESTADOS[e.estado]) erros.push(`${ref}: estado desconhecido "${e.estado}"`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(e.data || '')) erros.push(`${ref}: data inválida`);
-    if (!/^\d{2}:\d{2}$/.test(e.inicio || '') || !/^\d{2}:\d{2}$/.test(e.fim || '')) erros.push(`${ref}: hora inválida`);
+    if (!dataIsoValida(e.data)) erros.push(`${ref}: data inválida`);
+    if (!horaValida(e.inicio) || !horaValida(e.fim)) erros.push(`${ref}: hora inválida`);
     else if (e.fim <= e.inicio) erros.push(`${ref}: a hora de fim deve ser posterior à de início`);
     if (e.areaResponsavel && !AREAS.includes(e.areaResponsavel)) erros.push(`${ref}: área responsável inválida "${e.areaResponsavel}"`);
     if (e.setorResponsavel && !SETORES.includes(e.setorResponsavel)) erros.push(`${ref}: sector responsável inválido "${e.setorResponsavel}"`);
     if (e.tipo === 'visita' && !ENFERMARIAS.includes(e.enfermaria)) erros.push(`${ref}: enfermaria em falta ou inválida`);
-    if (e.oradores !== undefined && !Array.isArray(e.oradores)) erros.push(`${ref}: lista de oradores inválida`);
+    if (e.oradores !== undefined) {
+      if (!Array.isArray(e.oradores)) erros.push(`${ref}: lista de oradores inválida`);
+      else {
+        for (const o of e.oradores) {
+          if (!o || typeof o !== 'object' || Array.isArray(o) || typeof o.nome !== 'string') {
+            erros.push(`${ref}: entrada de orador inválida`);
+          } else if (o.grau !== undefined && typeof o.grau !== 'string') {
+            erros.push(`${ref}: grau de orador inválido`);
+          }
+        }
+      }
+    }
     if (e.anexos !== undefined && !Array.isArray(e.anexos)) erros.push(`${ref}: lista de anexos inválida`);
     if (e.tags !== undefined && (!Array.isArray(e.tags) || e.tags.some((t) => typeof t !== 'string'))) erros.push(`${ref}: lista de áreas temáticas (tags) inválida`);
     if (e.resumo !== undefined && typeof e.resumo !== 'string') erros.push(`${ref}: resumo inválido`);
@@ -441,8 +498,45 @@ export function validarDados(dados) {
       }
     }
   }
-  for (const c of dados.configuracao?.datasRemovidas || []) {
-    if (!/^(clinica|externa|mensal)\|\d{4}-\d{2}-\d{2}$/.test(c)) erros.push(`datasRemovidas: entrada inválida "${c}"`);
+  const cfg = dados.configuracao;
+  if (cfg && typeof cfg === 'object' && !Array.isArray(cfg)) {
+    if (cfg.pausas !== undefined) {
+      if (!Array.isArray(cfg.pausas)) erros.push('Configuração: lista de pausas inválida.');
+      else {
+        for (const p of cfg.pausas) {
+          if (!p || typeof p !== 'object' || !dataIsoValida(p.inicio) || !dataIsoValida(p.fim)) {
+            erros.push('Configuração: período de pausa com data inválida.');
+          } else if (p.fim < p.inicio) {
+            erros.push(`Configuração: pausa "${p.nome || ''}" tem fim anterior ao início.`);
+          }
+        }
+      }
+    }
+    if (cfg.feriadosAdicionais !== undefined) {
+      if (!Array.isArray(cfg.feriadosAdicionais)) erros.push('Configuração: lista de feriados adicionais inválida.');
+      else {
+        for (const f of cfg.feriadosAdicionais) {
+          if (!f || typeof f !== 'object' || !dataIsoValida(f.data) || typeof f.nome !== 'string') {
+            erros.push('Configuração: feriado adicional inválido.');
+          }
+        }
+      }
+    }
+    if (cfg.horarios !== undefined) {
+      if (!cfg.horarios || typeof cfg.horarios !== 'object' || Array.isArray(cfg.horarios)) {
+        erros.push('Configuração: horários inválidos.');
+      } else {
+        for (const [k, h] of Object.entries(cfg.horarios)) {
+          if (!h || !horaValida(h.inicio) || !horaValida(h.fim)) erros.push(`Configuração: horário inválido para "${k}".`);
+          else if (h.fim <= h.inicio) erros.push(`Configuração: hora de fim deve ser posterior à de início para "${k}".`);
+        }
+      }
+    }
+    for (const c of cfg.datasRemovidas || []) {
+      if (typeof c !== 'string' || !/^(clinica|externa|mensal)\|\d{4}-\d{2}-\d{2}$/.test(c) || !dataIsoValida(c.split('|')[1])) {
+        erros.push(`datasRemovidas: entrada inválida "${c}"`);
+      }
+    }
   }
   return erros;
 }
@@ -499,7 +593,7 @@ export function fundirDados(base, meu, deles) {
   return { dados: saida, conflitos };
 }
 
-// Compara a versão base com o rascunho actual e devolve { adicionadas, alteradas, eliminadas, configAlterada }.
+// Compara a versão base com o rascunho actual e devolve { adicionadas, alteradas, eliminadas, configAlterada, equipaAlterada }.
 export function resumoAlteracoes(base, actual) {
   const porId = (l) => new Map((l || []).map((e) => [e.id, e]));
   const b = porId(base?.eventos);
@@ -518,7 +612,49 @@ export function resumoAlteracoes(base, actual) {
   alteradas.sort(ordenar);
   eliminadas.sort(ordenar);
   const configAlterada = JSON.stringify(base?.configuracao) !== JSON.stringify(actual?.configuracao);
-  return { adicionadas, alteradas, eliminadas, configAlterada };
+  const equipaAlterada = JSON.stringify(base?.equipa || []) !== JSON.stringify(actual?.equipa || []);
+  return { adicionadas, alteradas, eliminadas, configAlterada, equipaAlterada };
+}
+
+// --- Pesquisa insensível a acentos e maiúsculas ------------------------------
+export function normalizarPesquisa(texto) {
+  return String(texto ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase('pt-PT');
+}
+
+export function textoPesquisavelEvento(e) {
+  if (!e) return '';
+  const r = responsavel(e);
+  return [
+    e.titulo,
+    ...(e.oradores || []).map((o) => [o?.nome, o?.grau].filter(Boolean).join(' ')),
+    e.moderador,
+    e.patrocinador,
+    e.responsavel,
+    e.enfermaria,
+    r?.valor,
+    r?.bruto,
+    ...(e.tags || []),
+    e.resumo,
+    e.local,
+    e.notas,
+    e.data,
+    ...(e.anexos || []).map((a) => [a?.nome, a?.url].filter(Boolean).join(' ')),
+    TIPOS[e.tipo]?.nome,
+    TIPOS[e.tipo]?.curto,
+    ESTADOS[e.estado],
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
+export function correspondePesquisa(e, q) {
+  const normQ = normalizarPesquisa(q).trim();
+  if (!normQ) return true;
+  const alvo = normalizarPesquisa(textoPesquisavelEvento(e));
+  return normQ.split(/\s+/).every((tok) => alvo.includes(tok));
 }
 
 // Reúne todas as sessões não canceladas em que um participante esteve como orador ou moderador.

@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import vm from 'node:vm';
 
 const raiz = join(dirname(fileURLToPath(import.meta.url)), '..', 'actividades');
 const saida = process.argv[2] || 'dist';
@@ -25,8 +26,10 @@ const imagens = {
 };
 const icone = uri('icons/icone-192.png', 'image/png'); // incluído uma só vez (no cabeçalho)
 const trocarImagens = (txt) => Object.entries(imagens).reduce((t, [k, v]) => t.split(k).join(v), txt);
-js = trocarImagens(js).split('icons/icone-192.png').join('${document.querySelector(\'.topo img\').src}');
+js = trocarImagens(js);
 js = `document.head.insertAdjacentHTML('beforeend', '<link rel="icon" href="' + document.querySelector('.topo img').src + '">');\n${js}`;
+// Validação sintáctica e detecção de identificadores de topo duplicados no bundle único.
+new vm.Script(js, { filename: 'actividades-bundle.js' });
 const css = trocarImagens(ler('css/estilos.css'));
 
 // 3. Dados embutidos e HTML

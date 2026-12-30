@@ -33,7 +33,7 @@ import {
 } from './views.js';
 
 // Versão da aplicação (SemVer; tem de coincidir com VERSAO em sw.js e manifestos Tauri).
-const VERSAO_APP = '2.2.0';
+const VERSAO_APP = '2.2.1';
 const DATA_VERSAO = '2026-12-30';
 
 const NOVIDADES_VERSAO = [

@@ -44,10 +44,13 @@
 :root[data-modo="intermedio"] main > .barra h2,
 :root[data-modo="intermedio"] main > .cabecalho-sep h3 { color: #f2f5fa; }
 :root[data-modo="intermedio"] main > .cabecalho-sep p,
-:root[data-modo="intermedio"] main > .barra label,
+:root[data-modo="intermedio"] main > .barra label:not(.chip),
+:root[data-modo="intermedio"] main > .cabecalho-sep .barra label:not(.chip),
 :root[data-modo="intermedio"] main > .legenda,
+:root[data-modo="intermedio"] main > .legenda-resp > .vazio,
 :root[data-modo="intermedio"] main > .vazio,
 :root[data-modo="intermedio"] main > .carregar { color: #d3dce7; }
+:root[data-modo="intermedio"] main > .legenda-resp button.limpar { color: #f2f5fa; border-color: rgba(255, 255, 255, .45); }
 :root[data-modo="intermedio"] main > .cabecalho-sep a,
 :root[data-modo="intermedio"] main > .barra a:not(.btn) { color: var(--intermedio-destaque); }
 :root[data-modo="intermedio"] .rodape { color: #d3dce7; border-top-color: rgba(255, 255, 255, .16); }
@@ -139,7 +142,7 @@ textarea { width: 100%; min-height: 70px; }
 label { font-size: .88rem; color: var(--suave); }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--linha);
-  background: var(--cartao); cursor: pointer; font-size: .85rem; user-select: none;
+  background: var(--cartao); color: var(--texto); cursor: pointer; font-size: .85rem; user-select: none;
 }
 .chip { position: relative; }
 .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; pointer-events: none; }

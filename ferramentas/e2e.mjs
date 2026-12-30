@@ -146,6 +146,19 @@ try {
   await page.locator('#btn-modo-edicao').click();
   await page.waitForSelector('body:not(.edicao)');
 
+  // Verifica contraste de texto no tema Intermédio (chips em fundo branco e rótulo Ano em fundo escuro)
+  await page.goto(`${baseUrl}#definicoes`, { waitUntil: 'networkidle' });
+  await page.locator('label.opcao:has(input[name="def-tema"][value="intermedio"])').click();
+  await page.goto(`${baseUrl}#calendario`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.mes');
+  const corChip = await page.evaluate(() => getComputedStyle(document.querySelector('main > .barra label.chip')).color);
+  assert.equal(corChip, 'rgb(27, 36, 48)', 'Chips de filtro no tema Intermédio devem ter texto escuro sobre fundo branco');
+  await page.goto(`${baseUrl}#estatisticas`, { waitUntil: 'networkidle' });
+  const corLabelAno = await page.evaluate(() => getComputedStyle(document.querySelector('main > .cabecalho-sep .barra label')).color);
+  assert.equal(corLabelAno, 'rgb(211, 220, 231)', 'Rótulo Ano em Estatísticas no tema Intermédio deve ter texto claro sobre fundo escuro');
+  await page.goto(`${baseUrl}#definicoes`, { waitUntil: 'networkidle' });
+  await page.locator('label.opcao:has(input[name="def-tema"][value="auto"])').click();
+
   // Arquivo, Estatísticas, Kiosk
   await page.goto(`${baseUrl}#arquivo`, { waitUntil: 'networkidle' });
   await page.goto(`${baseUrl}#estatisticas`, { waitUntil: 'networkidle' });

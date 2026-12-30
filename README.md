@@ -7,10 +7,10 @@ Repositório de aplicações e utilitários da Área C do Serviço de Medicina I
 Aplicação web instalável (PWA) em [`actividades/`](actividades/), publicada em GitHub Pages:
 `https://lspinhia.github.io/Area-C/`
 
-Separadores: Início (com cartão de destaque, estado em directo, prontidão e data da próxima sessão), Calendário global (semana e mês, arrastar-e-largar no modo de edição, filtro por sector/área e salto rápido de mês), Sessão Clínica da Área C, Sessão Externa
-(patrocinada), Sessão Mensal do Serviço, CAML, Visitas Clínicas (1-D, 2-A, 2-C), Arquivo Científico (pesquisa de temas, pontos-chave, áreas temáticas e anexos), Estatísticas interactivas (com comparação anual e drill-down) e Definições.
-Inclui Modo Ecrã / Sala de Reuniões (`#kiosk`, com ecrã inteiro, Wake Lock e actualização automática), pesquisa global insensível a acentos (`Ctrl+K` ou `/`), personalização *O meu sector*, directório de equipa com unificação de nomes, rotação equilibrada de sectores, fecho de sessões passadas em bloco, configuração de horários/locais por defeito, cópia rápida de anúncios e resumo semanal (WhatsApp/email), ligações directas para sessões (`#ev/<id>`), códigos QR e cartazes em PDF, histórico de publicações e desfazer alterações no modo de edição.
-Exporta calendários `.ics` globais, por tipo e por sector (subscrevíveis no Outlook, Google Calendar e Android, com lembrete automático de 30 minutos) e relatórios em CSV/PDF (incl. Relatório Anual e declaração por orador).
+Separadores: Início (com cartão de destaque, estado em directo, prontidão e data da próxima sessão), Calendário global (semana e mês, arrastar-e-largar no modo de edição, bloqueios/congressos, filtro por sector/área e salto rápido de mês), Sessão Clínica da Área C, Sessão Externa
+(patrocinada, com checklist COI de 3 itens), Sessão Mensal do Serviço, CAML, Visitas Clínicas (1-D, 2-A, 2-C), Arquivo Científico v2 (objectivos, mensagens-chave, referências DOI/PubMed, áreas temáticas e anexos), Estatísticas interactivas (comparação anual, cobertura curricular de Medicina Interna e transparência de patrocínios) e Definições.
+Inclui Esquema v2 particionado por ano (`index.json`, `config.json`, `equipa.json`, `anos/YYYY.json`) com IDs estáveis de equipa, alerta preventivo anti-dados de doentes, submissão de propostas via Pull Request, Modo Ecrã / Sala de Reuniões (`#kiosk`, ecrã inteiro, Wake Lock e auto-actualização), pesquisa global insensível a acentos (`Ctrl+K` ou `/`), rotação inteligente 2.0 (pesos + bloqueios + Sessão Mensal), Portefólio de Internato (PDF), resumo semanal automático (GitHub Actions) e testes E2E Playwright.
+Exporta calendários `.ics` globais, por tipo, por sector e por área temática (com lembrete de 30 min), além de ligações directas Google Calendar / Outlook Web e relatórios em CSV/PDF.
 **Não contém dados de doentes nem registo de presenças.**
 
 - **Manual do Utilizador (PDF, incl. Guia Rápido numa Só Página):** [Manual-Utilizador-Area-C.pdf](https://lspinhia.github.io/Area-C/Manual-Utilizador-Area-C.pdf)
@@ -24,7 +24,7 @@ Depois de aberta uma vez, a aplicação funciona sem rede.
 
 ### Numeração das versões
 
-`1.<funcionalidade>.<correcção>` (por exemplo 1.32.0): sobe o número do meio a cada funcionalidade ou alteração e o último a cada correcção pequena. O número está em `VERSAO_APP` (`actividades/js/app.js`) e tem de coincidir com `VERSAO` em `actividades/sw.js` e com os manifestos em `aplicacao/`; `DATA_VERSAO` é a data da versão e dela sai o ano do rodapé (`ferramentas/validar.mjs` verifica tudo). Sempre que `VERSAO_APP` muda em `main`, o fluxo *Gerar instaladores* compila e publica automaticamente a *release* `vX.Y.Z` (se ainda não existir).
+SemVer (`MAJOR.MINOR.PATCH`, por exemplo `2.0.0`): sobe o primeiro número em mudanças de arquitectura/esquema de dados, o do meio a cada funcionalidade e o último a cada correcção. O número está em `VERSAO_APP` (`actividades/js/app.js`) e tem de coincidir com `VERSAO` em `actividades/sw.js` e com os manifestos em `aplicacao/`; `DATA_VERSAO` é a data da versão e dela sai o ano do rodapé (`ferramentas/validar.mjs` verifica tudo). Sempre que `VERSAO_APP` muda em `main`, o fluxo *Gerar instaladores* compila e publica automaticamente a *release* `vX.Y.Z` (se ainda não existir).
 
 ### Versões para distribuir
 
@@ -34,7 +34,7 @@ Depois de aberta uma vez, a aplicação funciona sem rede.
 
 ### Como editar os dados
 
-Todos os dados estão em [`actividades/data/actividades.json`](actividades/data/actividades.json).
+Todos os dados estão em [`actividades/data/`](actividades/data/) no **Esquema v2 particionado por ano** (`index.json`, `config.json`, `equipa.json` e `anos/YYYY.json`), mantendo `actividades.json` sincronizado como espelho combinado.
 
 **Opção A — no próprio dashboard (recomendada).**
 1. Abra o endereço e use *Modo de edição* (Definições, a roda dentada ⚙ no fim dos separadores), ou abra `…/Area-C/?editar`.

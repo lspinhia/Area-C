@@ -805,8 +805,37 @@ body.kiosk main { max-width: none; padding: 0; }
 .kiosk-lista strong { display: block; font-size: .86rem; color: #9fc5f8; }
 .kiosk-lista span { font-size: .88rem; opacity: .9; }
 
-/* Impressão: Relatório Anual e Declaração formal do orador */
+/* --- Melhorias 2.0.0: COI, Referências, Mensagens-chave, Lacunas, Bloqueios, PR e Novidades --- */
+.coi-grid { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 8px; background: var(--fundo); border: 1px solid var(--linha); }
+.coi-status { display: flex; flex-wrap: wrap; gap: 5px; }
+.coi-pill { font-size: .74rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--linha); }
+.coi-pill.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); background: color-mix(in srgb, var(--ok) 12%, var(--cartao)); }
+.coi-pill.falta { color: var(--aviso); border-color: color-mix(in srgb, var(--aviso) 45%, transparent); background: var(--aviso-fundo); }
+.takehome-lista { margin: 4px 0 6px; padding-left: 18px; font-size: .88rem; line-height: 1.45; }
+.ref-lista { display: flex; flex-wrap: wrap; gap: 5px; margin: 6px 0; }
+.ref-pill {
+  display: inline-flex; align-items: center; gap: 4px; font-size: .75rem; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--primaria) 35%, var(--linha)); background: var(--primaria-clara); color: var(--primaria); text-decoration: none;
+}
+.ref-pill:hover { border-color: var(--primaria); }
+.lacuna-grelha { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.lacuna-pill {
+  display: inline-flex; align-items: center; gap: 4px; font-size: .78rem; padding: 3px 10px; border-radius: 999px;
+  background: var(--aviso-fundo); color: var(--aviso); border: 1px solid color-mix(in srgb, var(--aviso) 35%, transparent);
+}
+button.lacuna-pill { cursor: pointer; font: inherit; font-size: .78rem; }
+button.lacuna-pill:hover { filter: brightness(.95); }
+.dia.bloqueio { background: color-mix(in srgb, var(--aviso-fundo) 55%, var(--cartao)); }
+.nome-bloqueio { font-size: .68rem; color: var(--aviso); font-weight: 600; line-height: 1.15; }
+.linha-din-3 { display: grid; grid-template-columns: 1.3fr 1fr 1.2fr auto; gap: 6px; margin-bottom: 6px; }
+@media (max-width: 700px) { .linha-din-3 { grid-template-columns: 1fr; } }
+.pesos-grelha { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+.pesos-grelha label { display: flex; flex-direction: column; gap: 3px; font-size: .82rem; }
+.modo-pub { display: flex; flex-wrap: wrap; gap: 8px; }
+.novidades-lista { margin: 8px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: .92rem; line-height: 1.45; }
+.pr-caixa { background: var(--primaria-clara); border: 1px solid color-mix(in srgb, var(--primaria) 35%, var(--linha)); border-radius: 8px; padding: 10px 12px; margin-top: 8px; font-size: .88rem; }
 @media print {
+  #impressao .resumo-kpis-5 { grid-template-columns: repeat(5, 1fr); }
   #impressao .rel-duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; break-inside: avoid; }
   #impressao .resumo-declaracao { margin-top: 16px; padding-top: 10px; border-top: 1px solid #c8d3e0; font-size: 8.6pt; color: #333; break-inside: avoid; }
   #impressao .resumo-assinatura { display: flex; justify-content: space-between; margin-top: 22px; font-size: 8.2pt; color: #444; border-top: 1px dashed #99a3b2; padding-top: 6px; }

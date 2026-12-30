@@ -1,0 +1,14 @@
+{
+  "versao": 2,
+  "actualizado": "2026-12-30T19:18:30.360Z",
+  "anos": [
+    2027
+  ],
+  "ficheiros": {
+    "config": "config.json",
+    "equipa": "equipa.json",
+    "anos": {
+      "2027": "anos/2027.json"
+    }
+  }
+}

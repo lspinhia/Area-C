@@ -1,0 +1,33 @@
+name: Testes E2E (Playwright)
+
+on:
+  push:
+    branches: [main]
+    paths: ['actividades/**', 'ferramentas/e2e.mjs', '.github/workflows/e2e.yml']
+  pull_request:
+    paths: ['actividades/**', 'ferramentas/e2e.mjs', '.github/workflows/e2e.yml']
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Instalar Playwright (Chromium)
+        run: |
+          npm --prefix /tmp/pw init -y >/dev/null
+          npm --prefix /tmp/pw install --no-save playwright
+          /tmp/pw/node_modules/.bin/playwright install chromium
+      - name: Executar testes E2E
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: node ferramentas/e2e.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: e2e-screenshots
+          if-no-files-found: ignore
+          path: e2e-shots/

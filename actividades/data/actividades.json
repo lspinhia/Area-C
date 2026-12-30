@@ -1,5 +1,5 @@
 {
-  "versao": 1,
+  "versao": 2,
   "actualizado": "2026-12-30T19:18:30.360Z",
   "configuracao": {
     "horarios": {
@@ -66,7 +66,34 @@
       "mensal|2027-06-25",
       "mensal|2027-07-30",
       "mensal|2027-08-27"
-    ]
+    ],
+    "bloqueios": [],
+    "rotacao": {
+      "ordem": [
+        "1-D",
+        "2-A",
+        "2-C",
+        "UCIMI"
+      ],
+      "pesos": {
+        "1-D": 1,
+        "2-A": 1,
+        "2-C": 1,
+        "UCIMI": 1
+      },
+      "ordemMensal": [
+        "Área A",
+        "Área B",
+        "Área C",
+        "Área D"
+      ],
+      "pesosMensal": {
+        "Área A": 1,
+        "Área B": 1,
+        "Área C": 1,
+        "Área D": 1
+      }
+    }
   },
   "eventos": [
     {
@@ -84,7 +111,12 @@
       "notas": "",
       "anexos": [],
       "patrocinador": "",
-      "declaracaoConflitos": false
+      "declaracaoConflitos": false,
+      "coiChecklist": {
+        "declaracaoRecebida": false,
+        "diapositivosRevistos": false,
+        "neutralidadeVerificada": false
+      }
     },
     {
       "id": "clinica-2027-01-19",
@@ -169,7 +201,12 @@
       "notas": "",
       "anexos": [],
       "patrocinador": "",
-      "declaracaoConflitos": false
+      "declaracaoConflitos": false,
+      "coiChecklist": {
+        "declaracaoRecebida": false,
+        "diapositivosRevistos": false,
+        "neutralidadeVerificada": false
+      }
     },
     {
       "id": "clinica-2027-02-23",
@@ -237,7 +274,12 @@
       "notas": "",
       "anexos": [],
       "patrocinador": "",
-      "declaracaoConflitos": false
+      "declaracaoConflitos": false,
+      "coiChecklist": {
+        "declaracaoRecebida": false,
+        "diapositivosRevistos": false,
+        "neutralidadeVerificada": false
+      }
     },
     {
       "id": "clinica-2027-03-16",
@@ -339,7 +381,12 @@
       "notas": "",
       "anexos": [],
       "patrocinador": "",
-      "declaracaoConflitos": false
+      "declaracaoConflitos": false,
+      "coiChecklist": {
+        "declaracaoRecebida": false,
+        "diapositivosRevistos": false,
+        "neutralidadeVerificada": false
+      }
     },
     {
       "id": "clinica-2027-04-20",
@@ -424,7 +471,12 @@
       "notas": "",
       "anexos": [],
       "patrocinador": "",
-      "declaracaoConflitos": false
+      "declaracaoConflitos": false,
+      "coiChecklist": {
+        "declaracaoRecebida": false,
+        "diapositivosRevistos": false,
+        "neutralidadeVerificada": false
+      }
     },
     {
       "id": "clinica-2027-05-18",
@@ -509,7 +561,12 @@
       "notas": "",
       "anexos": [],
       "patrocinador": "",
-      "declaracaoConflitos": false
+      "declaracaoConflitos": false,
+      "coiChecklist": {
+        "declaracaoRecebida": false,
+        "diapositivosRevistos": false,
+        "neutralidadeVerificada": false
+      }
     },
     {
       "id": "clinica-2027-06-22",
@@ -560,7 +617,12 @@
       "notas": "",
       "anexos": [],
       "patrocinador": "",
-      "declaracaoConflitos": false
+      "declaracaoConflitos": false,
+      "coiChecklist": {
+        "declaracaoRecebida": false,
+        "diapositivosRevistos": false,
+        "neutralidadeVerificada": false
+      }
     },
     {
       "id": "mensal-2027-09-24",
@@ -611,7 +673,12 @@
       "notas": "",
       "anexos": [],
       "patrocinador": "",
-      "declaracaoConflitos": false
+      "declaracaoConflitos": false,
+      "coiChecklist": {
+        "declaracaoRecebida": false,
+        "diapositivosRevistos": false,
+        "neutralidadeVerificada": false
+      }
     },
     {
       "id": "clinica-2027-10-19",
@@ -696,7 +763,12 @@
       "notas": "",
       "anexos": [],
       "patrocinador": "",
-      "declaracaoConflitos": false
+      "declaracaoConflitos": false,
+      "coiChecklist": {
+        "declaracaoRecebida": false,
+        "diapositivosRevistos": false,
+        "neutralidadeVerificada": false
+      }
     },
     {
       "id": "clinica-2027-11-16",
@@ -798,7 +870,12 @@
       "notas": "",
       "anexos": [],
       "patrocinador": "",
-      "declaracaoConflitos": false
+      "declaracaoConflitos": false,
+      "coiChecklist": {
+        "declaracaoRecebida": false,
+        "diapositivosRevistos": false,
+        "neutralidadeVerificada": false
+      }
     },
     {
       "id": "mensal-2027-12-31",
@@ -822,92 +899,128 @@
     {
       "nome": "Ana Barbosa",
       "grau": "Especialista",
-      "setor": "2-A"
+      "setor": "2-A",
+      "id": "m-ana-barbosa",
+      "activo": true
     },
     {
       "nome": "Ana Melício",
       "grau": "Especialista",
-      "setor": "2-A"
+      "setor": "2-A",
+      "id": "m-ana-melicio",
+      "activo": true
     },
     {
       "nome": "Armando Bráz",
       "grau": "Especialista",
-      "setor": "2-C"
+      "setor": "2-C",
+      "id": "m-armando-braz",
+      "activo": true
     },
     {
       "nome": "Fábia Cerqueira",
       "grau": "Especialista",
-      "setor": "2-A"
+      "setor": "2-A",
+      "id": "m-fabia-cerqueira",
+      "activo": true
     },
     {
       "nome": "Federica Parlato",
       "grau": "Especialista",
-      "setor": "UCIMI"
+      "setor": "UCIMI",
+      "id": "m-federica-parlato",
+      "activo": true
     },
     {
       "nome": "Hélder Gonçalves",
       "grau": "Especialista",
-      "setor": "2-A"
+      "setor": "2-A",
+      "id": "m-helder-goncalves",
+      "activo": true
     },
     {
       "nome": "Joana Martins",
       "grau": "Especialista",
-      "setor": "1-D"
+      "setor": "1-D",
+      "id": "m-joana-martins",
+      "activo": true
     },
     {
       "nome": "João Luís Cavaco",
       "grau": "Especialista",
-      "setor": "2-A"
+      "setor": "2-A",
+      "id": "m-joao-luis-cavaco",
+      "activo": true
     },
     {
       "nome": "João Madeira Lopes",
       "grau": "Especialista",
-      "setor": "UCIMI"
+      "setor": "UCIMI",
+      "id": "m-joao-madeira-lopes",
+      "activo": true
     },
     {
       "nome": "Jorge Prazeres",
       "grau": "Especialista",
-      "setor": "1-D"
+      "setor": "1-D",
+      "id": "m-jorge-prazeres",
+      "activo": true
     },
     {
       "nome": "Luís Santos Pinheiro",
       "grau": "Especialista",
-      "setor": "Coordenação"
+      "setor": "Coordenação",
+      "id": "m-luis-santos-pinheiro",
+      "activo": true
     },
     {
       "nome": "Maria João Gomes",
       "grau": "Especialista",
-      "setor": "2-C"
+      "setor": "2-C",
+      "id": "m-maria-joao-gomes",
+      "activo": true
     },
     {
       "nome": "Mariana Simões",
       "grau": "Especialista",
-      "setor": "1-D"
+      "setor": "1-D",
+      "id": "m-mariana-simoes",
+      "activo": true
     },
     {
       "nome": "Nina Jancar",
       "grau": "Especialista",
-      "setor": "1-D"
+      "setor": "1-D",
+      "id": "m-nina-jancar",
+      "activo": true
     },
     {
       "nome": "Patrícia Howell Monteiro",
       "grau": "Especialista",
-      "setor": "2-C"
+      "setor": "2-C",
+      "id": "m-patricia-howell-monteiro",
+      "activo": true
     },
     {
       "nome": "Patrício Aguiar",
       "grau": "Especialista",
-      "setor": "1-D"
+      "setor": "1-D",
+      "id": "m-patricio-aguiar",
+      "activo": true
     },
     {
       "nome": "Sara Teixeira",
       "grau": "Especialista",
-      "setor": "2-A"
+      "setor": "2-A",
+      "id": "m-sara-teixeira",
+      "activo": true
     },
     {
       "nome": "Tiago Branco",
       "grau": "Especialista",
-      "setor": "2-A"
+      "setor": "2-A",
+      "id": "m-tiago-branco",
+      "activo": true
     }
   ]
 }

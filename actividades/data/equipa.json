@@ -1,0 +1,132 @@
+{
+  "versao": 2,
+  "actualizado": "2026-12-30T19:18:30.360Z",
+  "equipa": [
+    {
+      "nome": "Ana Barbosa",
+      "grau": "Especialista",
+      "setor": "2-A",
+      "id": "m-ana-barbosa",
+      "activo": true
+    },
+    {
+      "nome": "Ana Melício",
+      "grau": "Especialista",
+      "setor": "2-A",
+      "id": "m-ana-melicio",
+      "activo": true
+    },
+    {
+      "nome": "Armando Bráz",
+      "grau": "Especialista",
+      "setor": "2-C",
+      "id": "m-armando-braz",
+      "activo": true
+    },
+    {
+      "nome": "Fábia Cerqueira",
+      "grau": "Especialista",
+      "setor": "2-A",
+      "id": "m-fabia-cerqueira",
+      "activo": true
+    },
+    {
+      "nome": "Federica Parlato",
+      "grau": "Especialista",
+      "setor": "UCIMI",
+      "id": "m-federica-parlato",
+      "activo": true
+    },
+    {
+      "nome": "Hélder Gonçalves",
+      "grau": "Especialista",
+      "setor": "2-A",
+      "id": "m-helder-goncalves",
+      "activo": true
+    },
+    {
+      "nome": "Joana Martins",
+      "grau": "Especialista",
+      "setor": "1-D",
+      "id": "m-joana-martins",
+      "activo": true
+    },
+    {
+      "nome": "João Luís Cavaco",
+      "grau": "Especialista",
+      "setor": "2-A",
+      "id": "m-joao-luis-cavaco",
+      "activo": true
+    },
+    {
+      "nome": "João Madeira Lopes",
+      "grau": "Especialista",
+      "setor": "UCIMI",
+      "id": "m-joao-madeira-lopes",
+      "activo": true
+    },
+    {
+      "nome": "Jorge Prazeres",
+      "grau": "Especialista",
+      "setor": "1-D",
+      "id": "m-jorge-prazeres",
+      "activo": true
+    },
+    {
+      "nome": "Luís Santos Pinheiro",
+      "grau": "Especialista",
+      "setor": "Coordenação",
+      "id": "m-luis-santos-pinheiro",
+      "activo": true
+    },
+    {
+      "nome": "Maria João Gomes",
+      "grau": "Especialista",
+      "setor": "2-C",
+      "id": "m-maria-joao-gomes",
+      "activo": true
+    },
+    {
+      "nome": "Mariana Simões",
+      "grau": "Especialista",
+      "setor": "1-D",
+      "id": "m-mariana-simoes",
+      "activo": true
+    },
+    {
+      "nome": "Nina Jancar",
+      "grau": "Especialista",
+      "setor": "1-D",
+      "id": "m-nina-jancar",
+      "activo": true
+    },
+    {
+      "nome": "Patrícia Howell Monteiro",
+      "grau": "Especialista",
+      "setor": "2-C",
+      "id": "m-patricia-howell-monteiro",
+      "activo": true
+    },
+    {
+      "nome": "Patrício Aguiar",
+      "grau": "Especialista",
+      "setor": "1-D",
+      "id": "m-patricio-aguiar",
+      "activo": true
+    },
+    {
+      "nome": "Sara Teixeira",
+      "grau": "Especialista",
+      "setor": "2-A",
+      "id": "m-sara-teixeira",
+      "activo": true
+    },
+    {
+      "nome": "Tiago Branco",
+      "grau": "Especialista",
+      "setor": "2-A",
+      "id": "m-tiago-branco",
+      "activo": true
+    }
+  ]
+}

@@ -3,14 +3,17 @@ import {
   iso, deIso, somarDias, pad, gerarAno, moverExterna, conflitoMesmoDia, registarRemovida,
   ordenar, urlSegura, validarDados, prontidaoEvento, distribuirRotacao,
   detetarNomesSemelhantes, unificarNomeParticipante, formatarResumoSemana, formatarPedidoTema,
-  correspondePesquisa, normalizarPesquisa, sessoesDoParticipante,
+  correspondePesquisa, normalizarPesquisa, sessoesDoParticipante, migrarParaV2, reunirDadosV2,
+  normalizarCoi, COI_CAMPOS, formatarUrlReferencia, verificarDadosDoentes, bloqueiosNaData,
+  slugMembro,
 } from './regras.js';
-import { tituloEvento } from './ics.js';
+import { tituloEvento, urlGoogleCalendar, urlOutlookCalendar } from './ics.js';
 import { icone } from './icons.js';
 import {
   BASE_PUBLICA, URL_PUBLICADOS, CHAVE_RASCUNHO, CHAVE_EDICAO, CHAVE_BASE, CHAVE_GITHUB,
   CHAVE_MEU_SECTOR, CHAVE_UPDATE_IGNORADA, CHAVE_HERO_COMPACTO, CHAVE_TEMA, CHAVE_ESQUEMA,
-  CHAVE_FONTE, CHAVE_TOKEN_SESSAO, CHAVE_CACHE_PUBLICADOS, CHAVE_UNDO, TIPOS_SESSAO, SEPARADORES,
+  CHAVE_FONTE, CHAVE_TOKEN_SESSAO, CHAVE_CACHE_PUBLICADOS, CHAVE_UNDO, CHAVE_ULTIMA_VERSAO_VISTA,
+  TIPOS_SESSAO, SEPARADORES,
   appState, vista, $, main, dialogo, hojeIso, esc, ligacaoSegura, fmtCurta, fmtLonga, nomeMes,
   anos, anoPorDefeito, feriadosMapa, limparCacheFeriados, haRascunho, guardar, desfazerUltima,
   actualizarFaixa, oradoresTexto, respTexto, estiloResp, cor, etiquetaEstado, etiquetaProntidao,
@@ -29,9 +32,30 @@ import {
   renderEdicao, renderDefinicoes, renderKiosk,
 } from './views.js';
 
-// Versão da aplicação, no formato 1.<funcionalidade>.<correcção> (tem de coincidir com VERSAO em sw.js).
-const VERSAO_APP = '1.32.0';
+// Versão da aplicação (SemVer; tem de coincidir com VERSAO em sw.js e manifestos Tauri).
+const VERSAO_APP = '2.0.0';
 const DATA_VERSAO = '2026-12-30';
+
+const NOVIDADES_VERSAO = [
+  'Esquema v2 com dados particionados por ano (index.json, config.json, equipa.json e anos/YYYY.json) e IDs estáveis de equipa — migração automática v1→v2.',
+  'Alerta preventivo anti-dados de doentes antes de guardar e publicar (verifica números de SNS, processo, DN, telefone e iniciais).',
+  'Submissão de alterações como proposta via Pull Request directamente na aplicação (além da publicação directa em main).',
+  'Rotação inteligente 2.0 com pesos configuráveis, suporte a Sessão Mensal (Áreas A–D) e respeito automático a congressos/bloqueios.',
+  'Checklist COI de 3 itens nas Sessões Externas e tabela de transparência de patrocínios nas Estatísticas e no Relatório Anual (PDF).',
+  'Arquivo Científico v2 com Objectivos, Mensagens-chave (take-home) e referências clicáveis DOI / PubMed.',
+  'Portefólio de Internato (PDF) com domínios temáticos cobertos, ano de internato e painel de lacunas curriculares de Medicina Interna.',
+  'Ligações directas para Google Calendar e Outlook Web, feeds .ics por área temática e resumo semanal automático via GitHub Actions.',
+  'Actualização desktop mais inteligente (ligação directa ao instalador do seu sistema operativo) e testes E2E Playwright em CI.',
+];
+
+function mostrarNovidades() {
+  abrirDialogo(`
+    <button class="btn fechar" data-fechar aria-label="Fechar">${icone('x', 16)}</button>
+    <h2 id="dialogo-titulo">${icone('sparkles', 18)} Novidades da versão ${esc(VERSAO_APP)}</h2>
+    <p style="color:var(--suave);margin-top:0">A evolução v${esc(VERSAO_APP)} mantém zero dependências, funcionamento offline e zero dados clínicos de doentes.</p>
+    <ul class="novidades-lista">${NOVIDADES_VERSAO.map((n) => `<li>${esc(n)}</li>`).join('')}</ul>
+    <div class="accoes"><button type="button" class="btn btn-primario" data-fechar>Excelente</button></div>`);
+}
 
 // --- Carregamento de dados ----------------------------------------------------
 const maisRecente = (a, b) => (!a ? b : !b ? a : (b.actualizado || '') > (a.actualizado || '') ? b : a);
@@ -41,11 +65,34 @@ async function carregar() {
     if (window.__DADOS_EMBUTIDOS__) {
       let cache = null;
       try { cache = JSON.parse(localStorage.getItem(CHAVE_CACHE_PUBLICADOS) || 'null'); } catch { /* ignora cache inválida */ }
-      appState.publicados = structuredClone(maisRecente(window.__DADOS_EMBUTIDOS__, cache));
+      appState.publicados = migrarParaV2(structuredClone(maisRecente(window.__DADOS_EMBUTIDOS__, cache)));
     } else {
-      const r = await fetch('data/actividades.json', { cache: 'no-cache' });
-      if (!r.ok) throw new Error(r.status);
-      appState.publicados = await r.json();
+      let carregado = null;
+      try {
+        const ri = await fetch('data/index.json', { cache: 'no-cache' });
+        if (ri.ok) {
+          const index = await ri.json();
+          if (index?.versao === 2 && index?.ficheiros) {
+            const [rc, re, ...ra] = await Promise.all([
+              fetch(`data/${index.ficheiros.config}`, { cache: 'no-cache' }),
+              fetch(`data/${index.ficheiros.equipa}`, { cache: 'no-cache' }),
+              ...Object.values(index.ficheiros.anos || {}).map((p) => fetch(`data/${p}`, { cache: 'no-cache' })),
+            ]);
+            if (rc.ok && re.ok && ra.every((x) => x.ok)) {
+              const config = await rc.json();
+              const equipa = await re.json();
+              const anosLista = await Promise.all(ra.map((x) => x.json()));
+              carregado = reunirDadosV2({ index, config, equipa, anosLista });
+            }
+          }
+        }
+      } catch { /* fallback para actividades.json */ }
+      if (!carregado) {
+        const r = await fetch('data/actividades.json', { cache: 'no-cache' });
+        if (!r.ok) throw new Error(r.status);
+        carregado = migrarParaV2(await r.json());
+      }
+      appState.publicados = carregado;
     }
   } catch (err) {
     main.innerHTML = `<div class="cartao"><h2>Não foi possível carregar os dados</h2><p>${esc(err.message)}</p></div>`;
@@ -64,7 +111,7 @@ async function carregar() {
     }
   }
   garantirConfiguracao(appState.publicados);
-  appState.dados = rascunho ? JSON.parse(rascunho) : structuredClone(appState.publicados);
+  appState.dados = rascunho ? migrarParaV2(JSON.parse(rascunho)) : structuredClone(appState.publicados);
   garantirConfiguracao(appState.dados);
   appState.dados.eventos.sort(ordenar);
   vista.ano = vista.anoEstat = anoPorDefeito();
@@ -96,13 +143,24 @@ function mostrarDetalhe(id) {
       ${campo('Orador(es)', (e.oradores || []).map((o) => `${esc(o.nome)}${o.grau ? ` <span class="etiqueta">${esc(o.grau)}</span>` : ''}`).join('<br>'))}
       ${campo('Moderador', esc(e.moderador))}
       ${campo('Patrocinador', esc(e.patrocinador))}
-      ${e.tipo === 'externa' ? campo('Declaração de conflitos de interesse', e.declaracaoConflitos ? 'Registada' : 'Por registar') : ''}
+      ${e.tipo === 'externa' ? (() => {
+        const coi = normalizarCoi(e);
+        return campo('Conflitos de interesse (COI)', `<div class="coi-status">${COI_CAMPOS.map(([k, rot]) => `<span class="coi-pill ${coi[k] ? 'ok' : 'falta'}">${coi[k] ? '✓' : '○'} ${esc(rot)}</span>`).join('')}</div>`);
+      })() : ''}
       ${campo('Enfermaria', esc(e.enfermaria))}
       ${campo('Médico responsável', esc(e.responsavel))}
       ${campo('Local', esc(e.local))}
       ${campo('Ligação', e.ligacao ? ligacaoSegura(e.ligacao, e.ligacao) : '')}
+      ${campo('Objectivos de aprendizagem', esc(e.objectivos || '').replace(/\n/g, '<br>'))}
+      ${(e.mensagensChave || []).length ? campo('Mensagens-chave (take-home)', `<ul class="takehome-lista">${e.mensagensChave.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>`) : ''}
       ${campo('Pontos-chave / Resumo', esc(e.resumo).replace(/\n/g, '<br>'))}
+      ${(e.referencias || []).length ? campo('Referências (DOI / PubMed)', `<div class="ref-lista">${e.referencias.map((rf) => {
+        const u = formatarUrlReferencia(rf);
+        const rot = rf.titulo || rf.doi || rf.url || 'Referência';
+        return u ? ligacaoSegura(u, rot) : esc(rot);
+      }).join('')}</div>`) : ''}
       ${campo('Anexos', (e.anexos || []).map((a) => ligacaoSegura(a.url, a.nome || a.url)).join('<br>'))}
+      ${e.feedbackUrl && urlSegura(e.feedbackUrl) ? campo('Avaliação anónima da sessão', ligacaoSegura(e.feedbackUrl, 'Abrir questionário de avaliação')) : ''}
       ${campo('Notas', esc(e.notas).replace(/\n/g, '<br>'))}
     </dl>
     ${appState.edicao ? `<div class="estado-rapido" role="group" aria-label="Alterar estado rapidamente"><span>Estado:</span>${Object.entries(ESTADOS).map(([k, v]) => `<button type="button" class="btn" data-estado-rapido="${k}" data-ev-id="${esc(e.id)}" aria-pressed="${e.estado === k}">${v}</button>`).join('')}</div>` : ''}
@@ -111,7 +169,9 @@ function mostrarDetalhe(id) {
       ${mostrarPedido ? `<button class="btn" data-pedir-tema="${esc(e.id)}">${icone('mail', 14)}Pedir tema</button>` : ''}
       <button class="btn" data-qr-ev="${esc(e.id)}">${icone('qr', 14)}QR / Cartaz</button>
       <button class="btn" data-copiar-ev="${esc(e.id)}">${icone('copy', 14)}Ligação</button>
-      <button class="btn" data-ics-um="${esc(e.id)}">${icone('calendar', 14)}Calendário</button>
+      <button class="btn" data-ics-um="${esc(e.id)}">${icone('calendar', 14)}.ics</button>
+      <a class="btn" href="${esc(urlGoogleCalendar(e))}" target="_blank" rel="noopener noreferrer">Google Calendar</a>
+      <a class="btn" href="${esc(urlOutlookCalendar(e))}" target="_blank" rel="noopener noreferrer">Outlook</a>
       ${appState.edicao ? `<button class="btn btn-perigo" data-eliminar="${esc(e.id)}">${icone('trash', 14)}Eliminar</button><button class="btn" data-duplicar="${esc(e.id)}">Duplicar</button><button class="btn btn-primario" data-editar="${esc(e.id)}">${icone('edit', 14)}Editar</button>` : ''}
     </div>`);
 }
@@ -150,6 +210,12 @@ function linhaOrador(o = {}) {
 function linhaAnexo(a = {}) {
   return `<div class="linha-din"><input name="anexo-nome" placeholder="Descrição" value="${esc(a.nome)}" aria-label="Descrição do anexo">
     <input name="anexo-url" type="url" placeholder="https://…" value="${esc(a.url)}" aria-label="Endereço do anexo">
+    <button type="button" class="btn" data-remover-linha aria-label="Remover">✕</button></div>`;
+}
+function linhaReferencia(rf = {}) {
+  return `<div class="linha-din linha-din-3"><input name="ref-titulo" placeholder="Título / Guideline" value="${esc(rf.titulo)}" aria-label="Título da referência">
+    <input name="ref-doi" placeholder="DOI ou PMID" value="${esc(rf.doi)}" aria-label="DOI ou PMID">
+    <input name="ref-url" type="url" placeholder="https://… (opcional)" value="${esc(rf.url)}" aria-label="URL da referência">
     <button type="button" class="btn" data-remover-linha aria-label="Remover">✕</button></div>`;
 }
 
@@ -207,7 +273,13 @@ function mostrarFormulario(id, tipoNovo, base) {
       <label class="largo">Ligação (videoconferência ou página)<input type="url" name="ligacao" value="${esc(e.ligacao)}" placeholder="https://…"></label>
       <div class="largo so-tipo" data-so="externa" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <label>Empresa patrocinadora<input name="patrocinador" list="dl-patrocinadores" value="${esc(e.patrocinador)}"></label>
-        <label class="linha"><input type="checkbox" name="declaracaoConflitos" ${e.declaracaoConflitos ? 'checked' : ''}> Declaração de conflitos de interesse registada</label>
+        <div class="coi-grid">
+          <b style="font-size:.82rem;color:var(--texto)">Checklist de Conflitos de Interesse (COI)</b>
+          ${(() => {
+            const coi = normalizarCoi(e);
+            return COI_CAMPOS.map(([k, rot]) => `<label class="linha"><input type="checkbox" name="coi-${k}" ${coi[k] ? 'checked' : ''}> ${esc(rot)}</label>`).join('');
+          })()}
+        </div>
       </div>
       <div class="largo so-tipo" data-so="visita" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <label>Sector (enfermaria)<select name="enfermaria"><option value="">—</option>${ENFERMARIAS.map((en) => `<option ${en === e.enfermaria ? 'selected' : ''}>${en}</option>`).join('')}</select></label>
@@ -216,9 +288,14 @@ function mostrarFormulario(id, tipoNovo, base) {
       <fieldset class="pdf-grupo largo" style="margin:0"><legend>Áreas temáticas (tags para o Arquivo e Estatísticas)</legend>
         <div class="chips">${TAGS_TEMATICAS.map((tg) => `<label class="chip"><input type="checkbox" name="tag" value="${esc(tg)}" ${tagsSel.has(tg) ? 'checked' : ''}>${esc(tg)}</label>`).join('')}</div>
       </fieldset>
-      <label class="largo">Pontos-chave / Resumo educativo (sem dados de doentes)<textarea name="resumo" placeholder="Mensagens principais a reter, guidelines citadas…">${esc(e.resumo || '')}</textarea></label>
+      <label class="largo">Objectivos de aprendizagem (opcional, sem dados de doentes)<textarea name="objectivos" placeholder="O que os participantes devem ficar a saber…">${esc(e.objectivos || '')}</textarea></label>
+      <label class="largo">Mensagens-chave / take-home (uma por linha, máx. 5)<textarea name="mensagensChave" placeholder="Ex.: Optimizar diurético na primeiras 24h&#10;Reavaliar função renal e ionograma">${esc((e.mensagensChave || []).join('\n'))}</textarea></label>
+      <label class="largo">Pontos-chave / Resumo educativo (sem dados de doentes)<textarea name="resumo" placeholder="Síntese da sessão, discussão clínica…">${esc(e.resumo || '')}</textarea></label>
+      <div class="largo linhas-dinamicas" data-lista="referencias"><label>Referências científicas (DOI, PMID ou URL)</label>${(e.referencias || []).map(linhaReferencia).join('')}
+        <button type="button" class="btn" data-acrescentar="referencia">+ Referência</button></div>
       <div class="largo linhas-dinamicas" data-lista="anexos"><label>Anexos (apresentação, bibliografia)</label>${(e.anexos || []).map(linhaAnexo).join('')}
         <button type="button" class="btn" data-acrescentar="anexo">+ Anexo</button></div>
+      <label class="largo">Ligação de avaliação anónima (opcional, ex.: Microsoft/Google Forms)<input type="url" name="feedbackUrl" value="${esc(e.feedbackUrl || '')}" placeholder="https://…"></label>
       <label class="largo">Notas internas / logísticas<textarea name="notas">${esc(e.notas)}</textarea></label>
       <p class="largo" data-aviso-dia style="margin:0;color:var(--aviso)"></p>
       <div class="accoes largo"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn btn-primario">Guardar</button></div>
@@ -243,6 +320,11 @@ function actualizarFormulario() {
       avisos.push(`Atenção: esta actividade costuma realizar-se à ${['', 'segunda', 'terça', 'quarta', 'quinta', 'sexta'][DIA_ESPERADO[tipo]]}-feira.`);
     const fer = feriadosMapa().get(f.data.value);
     if (fer) avisos.push(`O dia escolhido é ${fer.nome}.`);
+    const setorSel = f.setorResponsavel?.value || '';
+    const areaSel = f.areaResponsavel?.value || '';
+    const nomesSel = [...f.querySelectorAll('input[name="orador-nome"]')].map((i) => i.value.trim()).filter(Boolean);
+    const bls = bloqueiosNaData(appState.dados.configuracao?.bloqueios, f.data.value, { setor: setorSel, area: areaSel, nomes: nomesSel });
+    for (const b of bls) avisos.push(`Bloqueio/Congresso: ${b.nome} (${fmtCurta(b.inicio)}–${fmtCurta(b.fim)}).`);
   }
   $('[data-aviso-dia]', f).textContent = avisos.join(' ');
 }
@@ -253,39 +335,88 @@ function lerFormulario(f) {
   const graus = fd.getAll('orador-grau');
   const anexosN = fd.getAll('anexo-nome');
   const anexosU = fd.getAll('anexo-url');
+  const refTitulos = fd.getAll('ref-titulo');
+  const refDois = fd.getAll('ref-doi');
+  const refUrls = fd.getAll('ref-url');
   const tags = fd.getAll('tag').map(String).filter(Boolean);
   const tipo = fd.get('tipo');
+  const porNomeEq = new Map((appState.dados.equipa || []).map((m) => [m.nome.trim().toLocaleLowerCase('pt-PT'), m]));
+  const oradores = nomes.map((n, i) => {
+    const nome = n.trim();
+    if (!nome) return null;
+    const eq = porNomeEq.get(nome.toLocaleLowerCase('pt-PT'));
+    const o = { nome, grau: graus[i] || eq?.grau || '' };
+    if (eq?.id) o.membroId = eq.id;
+    return o;
+  }).filter(Boolean);
+  const mod = fd.get('moderador').trim();
+  const eqMod = mod ? porNomeEq.get(mod.toLocaleLowerCase('pt-PT')) : null;
   const e = {
     tipo,
     data: fd.get('data'),
     inicio: fd.get('inicio'),
     fim: fd.get('fim'),
     titulo: fd.get('titulo').trim(),
-    oradores: nomes.map((n, i) => ({ nome: n.trim(), grau: graus[i] })).filter((o) => o.nome),
-    moderador: fd.get('moderador').trim(),
+    oradores,
+    moderador: mod,
     local: fd.get('local').trim(),
     ligacao: fd.get('ligacao').trim(),
     estado: fd.get('estado'),
     notas: fd.get('notas').trim(),
     anexos: anexosU.map((u, i) => ({ nome: anexosN[i].trim(), url: u.trim() })).filter((a) => a.url),
   };
+  if (eqMod?.id) e.moderadorId = eqMod.id;
   if (tags.length) e.tags = tags;
+  const objectivos = (fd.get('objectivos') || '').trim();
+  if (objectivos) e.objectivos = objectivos;
+  const msgs = String(fd.get('mensagensChave') || '').split(/\r?\n/).map((l) => l.trim().replace(/^[•\-*]\s*/, '')).filter(Boolean).slice(0, 8);
+  if (msgs.length) e.mensagensChave = msgs;
   const resumo = (fd.get('resumo') || '').trim();
   if (resumo) e.resumo = resumo;
-  if (tipo === 'externa') Object.assign(e, { patrocinador: fd.get('patrocinador').trim(), declaracaoConflitos: fd.get('declaracaoConflitos') === 'on' });
+  const referencias = refTitulos.map((t, i) => ({
+    titulo: String(t || '').trim(),
+    doi: String(refDois[i] || '').trim(),
+    url: String(refUrls[i] || '').trim(),
+  })).filter((rf) => rf.titulo || rf.doi || rf.url);
+  if (referencias.length) e.referencias = referencias;
+  const feedbackUrl = (fd.get('feedbackUrl') || '').trim();
+  if (feedbackUrl) e.feedbackUrl = feedbackUrl;
+  if (tipo === 'externa') {
+    const coiChecklist = {
+      declaracaoRecebida: fd.get('coi-declaracaoRecebida') === 'on',
+      diapositivosRevistos: fd.get('coi-diapositivosRevistos') === 'on',
+      neutralidadeVerificada: fd.get('coi-neutralidadeVerificada') === 'on',
+    };
+    Object.assign(e, {
+      patrocinador: fd.get('patrocinador').trim(),
+      declaracaoConflitos: coiChecklist.declaracaoRecebida,
+      coiChecklist,
+    });
+  }
   if (tipo === 'mensal' || tipo === 'caml') Object.assign(e, { areaResponsavel: fd.get('areaResponsavel') || '', areaOutra: fd.get('areaResponsavel') === 'Outro' ? (fd.get('areaOutra') || '').trim() : '' });
   if (tipo === 'clinica') Object.assign(e, { setorResponsavel: fd.get('setorResponsavel') || '', setorOutro: fd.get('setorResponsavel') === 'Outro' ? (fd.get('setorOutro') || '').trim() : '' });
   if (tipo === 'visita') Object.assign(e, { enfermaria: fd.get('enfermaria'), responsavel: fd.get('responsavel').trim() });
   return { e, trocar: fd.get('trocar') === 'on' };
 }
 
-function gravarFormulario(f) {
+async function gravarFormulario(f) {
   const id = f.dataset.formEvento;
   const { e, trocar } = lerFormulario(f);
   if (e.fim <= e.inicio) return avisar('A hora de fim deve ser posterior à de início.');
   if (e.tipo === 'visita' && !e.enfermaria) return avisar('Indique o sector (enfermaria) da visita.');
   if (e.ligacao && !urlSegura(e.ligacao)) return avisar('A ligação tem de começar por https://, http:// ou mailto:.');
+  if (e.feedbackUrl && !urlSegura(e.feedbackUrl)) return avisar('A ligação de avaliação tem de começar por https://, http:// ou mailto:.');
   if (e.anexos.some((a) => !urlSegura(a.url))) return avisar('Os endereços dos anexos têm de começar por https://, http:// ou mailto:.');
+  if ((e.referencias || []).some((rf) => rf.url && !urlSegura(rf.url))) return avisar('Os endereços das referências têm de começar por https://, http:// ou mailto:.');
+  const pii = verificarDadosDoentes(e);
+  if (pii.length) {
+    const ok = await confirmarDialogo(
+      'Atenção: possível dado identificável de doente',
+      `Foram detectados padrões semelhantes a dados de doentes:\n\n• ${pii.map((p) => `${p.motivo} («${p.trecho}»)`).join('\n• ')}\n\nO site é público. Confirma que NÃO contém dados de doentes?`,
+      { perigo: true, confirmarTexto: 'Confirmo — guardar' },
+    );
+    if (!ok) return;
+  }
   let lista = appState.dados.eventos;
   let idFinal = id;
   const orig = id ? lista.find((x) => x.id === id) : null;
@@ -296,13 +427,14 @@ function gravarFormulario(f) {
   if (repetida) {
     return avisar(`Já existe uma actividade do tipo «${TIPOS[repetida.tipo].nome}» em ${deIso(e.data).toLocaleDateString('pt-PT')}${repetida.titulo ? ` (${repetida.titulo})` : ''}. Altere a data ou cancele a outra primeiro.`);
   }
+  const agoraIso = new Date().toISOString();
   if (id) {
     const trocou = orig.tipo === 'externa' && e.tipo === 'externa' && orig.data !== e.data && trocar;
     if (!trocou && (orig.data !== e.data || orig.tipo !== e.tipo)) registarRemovida(appState.dados.configuracao, orig);
-    lista = lista.map((x) => (x.id === idFinal ? { id: idFinal, ...e } : x));
+    lista = lista.map((x) => (x.id === idFinal ? { id: idFinal, ...e, criadoEm: orig.criadoEm || agoraIso, actualizadoEm: agoraIso } : x));
   } else {
     idFinal = `${e.tipo}-${e.data}-${Date.now().toString(36)}`;
-    lista = [...lista, { id: idFinal, ...e }];
+    lista = [...lista, { id: idFinal, ...e, criadoEm: agoraIso, actualizadoEm: agoraIso }];
   }
   dialogo.close();
   guardar(lista, 'Actividade guardada neste dispositivo.');
@@ -333,29 +465,59 @@ function abrirFecharPassadas() {
 }
 
 function abrirRotacaoWizard() {
+  garantirConfiguracao(appState.dados);
   const ano = anoPorDefeito();
-  const { atribuicoes } = distribuirRotacao(appState.dados.eventos, ano, ['1-D', '2-A', '2-C', 'UCIMI'], hojeIso());
+  const rotCfg = appState.dados.configuracao.rotacao;
+  const renderPesos = (tipo) => {
+    const ordem = tipo === 'mensal' ? rotCfg.ordemMensal : rotCfg.ordem;
+    const pesos = tipo === 'mensal' ? rotCfg.pesosMensal : rotCfg.pesos;
+    return ordem.map((s) => `<label>${esc(s)}<input type="number" name="peso-${esc(s)}" min="0.5" max="5" step="0.5" value="${pesos[s] ?? 1}"></label>`).join('');
+  };
+  const preview = (a, tipo, pesos) => {
+    const ordem = tipo === 'mensal' ? rotCfg.ordemMensal : rotCfg.ordem;
+    const { atribuicoes } = distribuirRotacao(appState.dados.eventos, a, ordem, hojeIso(), {
+      tipo,
+      pesos,
+      bloqueios: appState.dados.configuracao.bloqueios || [],
+    });
+    return {
+      atribuicoes,
+      html: atribuicoes.length
+        ? `<p><b>${atribuicoes.length}</b> sessão(ões) serão atribuídas:</p><ul class="diff-lista">${atribuicoes.slice(0, 14).map((x) => `<li><span class="diff-tag add">${esc(x.setor)}</span><span>${esc(fmtLonga(x.data))}${x.bloqueioIgnorado ? ' <small>(todos bloqueados)</small>' : ''}</span></li>`).join('')}</ul>${atribuicoes.length > 14 ? `<p class="vazio">E mais ${atribuicoes.length - 14}.</p>` : ''}`
+        : '<p class="vazio">Não há sessões futuras sem responsável neste ano.</p>',
+    };
+  };
+  const p0 = preview(ano, 'clinica', rotCfg.pesos);
   abrirDialogo(`
     <button class="btn fechar" data-fechar aria-label="Fechar">${icone('x', 16)}</button>
-    <h2 id="dialogo-titulo">Distribuir sectores automaticamente</h2>
-    <p style="color:var(--suave);margin-top:0">Atribui de forma equilibrada as sessões clínicas futuras ainda sem sector responsável (ordem 1-D, 2-A, 2-C, UCIMI).</p>
+    <h2 id="dialogo-titulo">Rotação inteligente 2.0</h2>
+    <p style="color:var(--suave);margin-top:0">Distribui equilibradamente sessões futuras sem responsável, com pesos configuráveis e respeito automático a congressos/bloqueios.</p>
     <form data-form-rotacao>
-      <label>Ano<select name="ano" id="rot-ano">${anos().map((a) => `<option value="${a}" ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
-      <div id="rot-preview" style="margin-top:12px">
-        ${atribuicoes.length
-          ? `<p><b>${atribuicoes.length}</b> sessão(ões) serão atribuídas:</p><ul class="diff-lista">${atribuicoes.slice(0, 14).map((x) => `<li><span class="diff-tag add">${esc(x.setor)}</span><span>${esc(fmtLonga(x.data))}</span></li>`).join('')}</ul>${atribuicoes.length > 14 ? `<p class="vazio">E mais ${atribuicoes.length - 14}.</p>` : ''}`
-          : '<p class="vazio">Não há sessões clínicas futuras sem sector neste ano.</p>'}
+      <div class="formulario">
+        <label>Tipo de sessão<select name="tipoRot" id="rot-tipo"><option value="clinica">Sessão Clínica (sectores)</option><option value="mensal">Sessão Mensal (áreas)</option></select></label>
+        <label>Ano<select name="ano" id="rot-ano">${anos().map((a) => `<option value="${a}" ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
       </div>
-      <div class="accoes"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn btn-primario" ${atribuicoes.length ? '' : 'disabled'}>Aplicar distribuição</button></div>
+      <div class="pesos-grelha" id="rot-pesos">${renderPesos('clinica')}</div>
+      <div id="rot-preview">${p0.html}</div>
+      <div class="accoes"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn btn-primario" ${p0.atribuicoes.length ? '' : 'disabled'}>Aplicar distribuição</button></div>
     </form>`);
-  $('#rot-ano', dialogo)?.addEventListener('change', (ev) => {
-    const a = Number(ev.target.value);
-    const { atribuicoes: atr } = distribuirRotacao(appState.dados.eventos, a, ['1-D', '2-A', '2-C', 'UCIMI'], hojeIso());
-    $('#rot-preview', dialogo).innerHTML = atr.length
-      ? `<p><b>${atr.length}</b> sessão(ões) serão atribuídas:</p><ul class="diff-lista">${atr.slice(0, 14).map((x) => `<li><span class="diff-tag add">${esc(x.setor)}</span><span>${esc(fmtLonga(x.data))}</span></li>`).join('')}</ul>${atr.length > 14 ? `<p class="vazio">E mais ${atr.length - 14}.</p>` : ''}`
-      : '<p class="vazio">Não há sessões clínicas futuras sem sector neste ano.</p>';
-    dialogo.querySelector('[data-form-rotacao] .btn-primario').disabled = !atr.length;
+  const actualizarPreview = () => {
+    const f = dialogo.querySelector('[data-form-rotacao]');
+    const tipo = f.tipoRot.value;
+    const a = Number(f.ano.value);
+    const ordem = tipo === 'mensal' ? rotCfg.ordemMensal : rotCfg.ordem;
+    const pesos = Object.fromEntries(ordem.map((s) => [s, Number(f[`peso-${s}`]?.value) || 1]));
+    const pr = preview(a, tipo, pesos);
+    $('#rot-preview', dialogo).innerHTML = pr.html;
+    f.querySelector('.btn-primario').disabled = !pr.atribuicoes.length;
+  };
+  $('#rot-tipo', dialogo)?.addEventListener('change', (ev) => {
+    $('#rot-pesos', dialogo).innerHTML = renderPesos(ev.target.value);
+    dialogo.querySelectorAll('#rot-pesos input').forEach((inp) => inp.addEventListener('input', actualizarPreview));
+    actualizarPreview();
   });
+  $('#rot-ano', dialogo)?.addEventListener('change', actualizarPreview);
+  dialogo.querySelectorAll('#rot-pesos input').forEach((inp) => inp.addEventListener('input', actualizarPreview));
 }
 
 function abrirEquipaEDuplicados() {
@@ -364,15 +526,16 @@ function abrirEquipaEDuplicados() {
   abrirDialogo(`
     <button class="btn fechar" data-fechar aria-label="Fechar">${icone('x', 16)}</button>
     <h2 id="dialogo-titulo">Directório de equipa e unificação</h2>
-    <p style="color:var(--suave);margin-top:0">O directório preenche automaticamente o grau ao escolher um orador no formulário.</p>
+    <p style="color:var(--suave);margin-top:0">Cada membro tem um identificador fixo (v2) e preenche automaticamente o grau no formulário e na edição rápida.</p>
     <h4>Membros (${equipa.length})</h4>
     <ul class="lista" style="max-height:180px;overflow-y:auto">
-      ${equipa.map((m, i) => `<li style="display:flex;align-items:center;gap:8px;padding:6px 0"><span><b>${esc(m.nome)}</b>${m.grau ? ` <span class="etiqueta">${esc(m.grau)}</span>` : ''}${m.setor ? ` <small class="vazio" style="font-style:normal">· ${esc(m.setor)}</small>` : ''}</span><span style="flex:1"></span><button type="button" class="btn btn-perigo btn-mini" data-remover-membro="${i}">✕</button></li>`).join('') || '<li class="vazio">Nenhum membro registado.</li>'}
+      ${equipa.map((m, i) => `<li style="display:flex;align-items:center;gap:8px;padding:6px 0"><span><b>${esc(m.nome)}</b>${m.grau ? ` <span class="etiqueta">${esc(m.grau)}</span>` : ''}${m.anoInternato ? ` <span class="etiqueta">${esc(m.anoInternato)}</span>` : ''}${m.setor ? ` <small class="vazio" style="font-style:normal">· ${esc(m.setor)}</small>` : ''}</span><span style="flex:1"></span><button type="button" class="btn btn-perigo btn-mini" data-remover-membro="${i}">✕</button></li>`).join('') || '<li class="vazio">Nenhum membro registado.</li>'}
     </ul>
     <form class="barra" data-form-membro style="margin-top:8px">
       <input name="nome" placeholder="Nome completo" required style="flex:1;min-width:140px">
       <select name="grau"><option value="">Grau…</option>${GRAUS.map((g) => `<option>${g}</option>`).join('')}</select>
       <select name="setor"><option value="">Sector…</option>${SETORES.filter((s) => s !== 'Outro').map((s) => `<option>${s}</option>`).join('')}</select>
+      <select name="anoInternato"><option value="">Ano int.…</option><option>IFG</option><option>1.º ano IFE</option><option>2.º ano IFE</option><option>3.º ano IFE</option><option>4.º ano IFE</option><option>5.º ano IFE</option></select>
       <button class="btn btn-primario">Adicionar</button>
     </form>
     <h4 style="margin-top:16px">Nomes semelhantes detectados (${grupos.length})</h4>
@@ -454,6 +617,7 @@ function acoesPaleta() {
     { rotulo: 'Copiar resumo da semana (WhatsApp)', sub: 'Texto formatado com a agenda semanal', acao: async () => { const { inicio, fim } = inicioFimSemanaActual(); await copiarTexto(formatarResumoSemana(appState.dados.eventos, inicio, fim, BASE_PUBLICA), 'Resumo da semana copiado.'); } },
     { rotulo: 'Alternar tema claro / escuro', sub: `Actual: ${modoEfectivo()}`, acao: () => { aparencia.tema = modoEfectivo() === 'escuro' ? 'claro' : 'escuro'; guardarOpcao(CHAVE_TEMA, aparencia.tema); aplicarAparencia(); avisar(`Tema ${aparencia.tema}.`); } },
     { rotulo: 'Exportar lista / calendário em PDF', sub: 'Escolher meses e tipos', acao: () => abrirPdf('') },
+    { rotulo: `Ver novidades da versão ${VERSAO_APP}`, sub: 'Resumo das melhorias desta versão', acao: () => mostrarNovidades() },
     { rotulo: 'Atalhos de teclado', sub: 'Ver todos os atalhos (?)', acao: () => abrirAtalhos() },
     { rotulo: 'Abrir Manual do Utilizador (PDF)', sub: 'Guia completo + resumo numa só página', acao: () => { const u = urlManual(); if (window.__TAURI__?.opener?.openUrl) window.__TAURI__.opener.openUrl(u).catch(() => {}); else window.open(u, '_blank', 'noopener'); } },
     ...(appState.edicao ? [{ rotulo: '+ Nova actividade', sub: 'Abrir formulário de criação', acao: () => mostrarFormulario(null, 'clinica') }] : []),
@@ -650,6 +814,7 @@ document.addEventListener('click', async (ev) => {
     return mostrarEdicaoRapida(d.edicaoRapida);
   }
   if ('abrirPesquisa' in d) return abrirPesquisa();
+  if ('verNovidades' in d) return mostrarNovidades();
   if ('atalhos' in d) return abrirAtalhos();
   if ('sairKiosk' in d) {
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
@@ -813,7 +978,7 @@ document.addEventListener('click', async (ev) => {
     vista.calModo = d.modo;
     return render();
   }
-  if ('novo' in d) return mostrarFormulario(null, d.novo || undefined, d.data ? { data: d.data } : undefined);
+  if ('novo' in d) return mostrarFormulario(null, d.novo || undefined, { ...(d.data ? { data: d.data } : {}), ...(d.tag ? { tags: [d.tag] } : {}) });
   if (d.editar) return mostrarFormulario(d.editar);
   if (d.duplicar) {
     const o = appState.dados.eventos.find((x) => x.id === d.duplicar);
@@ -835,7 +1000,10 @@ document.addEventListener('click', async (ev) => {
     return guardar(appState.dados.eventos.filter((x) => x.id !== d.eliminar), 'Actividade eliminada.');
   }
   if ('removerLinha' in d) return t.closest('.linha-din').remove();
-  if (d.acrescentar) return t.insertAdjacentHTML('beforebegin', d.acrescentar === 'orador' ? linhaOrador() : linhaAnexo());
+  if (d.acrescentar) {
+    const htmlLinha = d.acrescentar === 'orador' ? linhaOrador() : d.acrescentar === 'referencia' ? linhaReferencia() : linhaAnexo();
+    return t.insertAdjacentHTML('beforebegin', htmlLinha);
+  }
   if (d.copiar) {
     return copiarTexto(d.copiar, 'Endereço copiado.');
   }
@@ -932,6 +1100,12 @@ document.addEventListener('click', async (ev) => {
     fers.splice(Number(d.removerFeriado), 1);
     return guardar();
   }
+  if (d.removerBloqueio !== undefined) {
+    const bls = appState.dados.configuracao?.bloqueios;
+    if (!Array.isArray(bls) || !bls[Number(d.removerBloqueio)]) return;
+    bls.splice(Number(d.removerBloqueio), 1);
+    return guardar(null, 'Bloqueio removido.');
+  }
 });
 
 // Drag-and-drop no calendário (modo de edição, desktop)
@@ -974,6 +1148,12 @@ document.addEventListener('drop', async (ev) => {
   }
   const fer = feriadosMapa().get(novaData);
   if (fer) avisosDrop.push(`O dia escolhido (${fmtCurta(novaData)}) é ${fer.nome}.`);
+  const blsDrop = bloqueiosNaData(appState.dados.configuracao?.bloqueios, novaData, {
+    setor: orig.setorResponsavel || '',
+    area: orig.areaResponsavel || '',
+    nomes: (orig.oradores || []).map((o) => o.nome),
+  });
+  for (const b of blsDrop) avisosDrop.push(`Bloqueio/Congresso: ${b.nome}.`);
   if (avisosDrop.length) {
     const ok = await confirmarDialogo('Confirmar mudança de data?', `${avisosDrop.join('\n')}\n\nDeseja mesmo mover «${tituloEvento(orig)}» para ${fmtLonga(novaData)}?`, { confirmarTexto: 'Mover mesmo assim' });
     if (!ok) return;
@@ -1203,11 +1383,20 @@ document.addEventListener('submit', async (ev) => {
       if (!nome) {
         upd.oradores = resto;
       } else if (nome.toLocaleLowerCase('pt-PT') === nomeAntigo.toLocaleLowerCase('pt-PT')) {
-        upd.oradores = [{ nome, grau: orig.oradores?.[0]?.grau || '' }, ...resto];
+        upd.oradores = [{ ...(orig.oradores?.[0] || {}), nome, grau: orig.oradores?.[0]?.grau || '' }, ...resto];
       } else {
         const membro = (appState.dados.equipa || []).find((m) => m.nome.trim().toLocaleLowerCase('pt-PT') === nome.toLocaleLowerCase('pt-PT'));
-        upd.oradores = [{ nome, grau: membro?.grau || '' }, ...resto];
+        upd.oradores = [{ nome, grau: membro?.grau || '', ...(membro?.id ? { membroId: membro.id } : {}) }, ...resto];
       }
+    }
+    const piiRap = verificarDadosDoentes(upd);
+    if (piiRap.length) {
+      const ok = await confirmarDialogo(
+        'Atenção: possível dado identificável de doente',
+        `Foram detectados padrões semelhantes a dados de doentes:\n\n• ${piiRap.map((p) => `${p.motivo} («${p.trecho}»)`).join('\n• ')}\n\nO site é público. Confirma que NÃO contém dados de doentes?`,
+        { perigo: true, confirmarTexto: 'Confirmo — guardar' },
+      );
+      if (!ok) return;
     }
     dialogo.close();
     return guardar(appState.dados.eventos.map((x) => (x.id === id ? upd : x)), 'Sessão actualizada.');
@@ -1227,15 +1416,45 @@ document.addEventListener('submit', async (ev) => {
     return guardar(lista, `${cont} sessão(ões) actualizada(s).`);
   }
   if ('formRotacao' in f.dataset) {
+    garantirConfiguracao(appState.dados);
+    const rotCfg = appState.dados.configuracao.rotacao;
+    const tipo = f.tipoRot?.value === 'mensal' ? 'mensal' : 'clinica';
+    const ordem = tipo === 'mensal' ? rotCfg.ordemMensal : rotCfg.ordem;
+    const pesos = Object.fromEntries(ordem.map((s) => [s, Number(f[`peso-${s}`]?.value) || 1]));
+    if (tipo === 'mensal') rotCfg.pesosMensal = pesos;
+    else rotCfg.pesos = pesos;
     const ano = Number(f.ano.value);
-    const { eventos, atribuicoes } = distribuirRotacao(appState.dados.eventos, ano, ['1-D', '2-A', '2-C', 'UCIMI'], hojeIso());
+    const { eventos, atribuicoes } = distribuirRotacao(appState.dados.eventos, ano, ordem, hojeIso(), {
+      tipo,
+      pesos,
+      bloqueios: appState.dados.configuracao.bloqueios || [],
+    });
     dialogo.close();
-    return guardar(eventos, `${atribuicoes.length} sessão(ões) atribuída(s) com rotação equilibrada.`);
+    return guardar(eventos, `${atribuicoes.length} sessão(ões) atribuída(s) com rotação inteligente.`);
+  }
+  if ('formBloqueio' in f.dataset) {
+    garantirConfiguracao(appState.dados);
+    if (f.fim.value < f.inicio.value) return avisar('O fim deve ser posterior ao início.');
+    const ambito = f.ambito.value;
+    const alvo = ambito === 'todos' ? '' : f.alvo.value.trim();
+    if (ambito !== 'todos' && !alvo) return avisar('Indique o sector, área ou membro para este bloqueio.');
+    appState.dados.configuracao.bloqueios.push({ inicio: f.inicio.value, fim: f.fim.value, nome: f.nome.value.trim(), ambito, alvo });
+    appState.dados.configuracao.bloqueios.sort((a, b) => a.inicio.localeCompare(b.inicio));
+    return guardar(null, 'Bloqueio/congresso acrescentado.');
   }
   if ('formMembro' in f.dataset) {
     const nome = f.nome.value.trim();
     if (!nome) return;
-    const eq = [...(appState.dados.equipa || []), { nome, grau: f.grau.value, setor: f.setor.value }];
+    const usados = new Set((appState.dados.equipa || []).map((m) => m.id).filter(Boolean));
+    let id = slugMembro(nome);
+    if (usados.has(id)) {
+      let n = 2;
+      while (usados.has(`${id}-${n}`)) n++;
+      id = `${id}-${n}`;
+    }
+    const novoM = { id, nome, grau: f.grau.value, setor: f.setor.value, activo: true };
+    if (f.anoInternato?.value) novoM.anoInternato = f.anoInternato.value;
+    const eq = [...(appState.dados.equipa || []), novoM];
     eq.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-PT'));
     appState.dados.equipa = eq;
     guardar(null, 'Membro adicionado ao directório.');
@@ -1280,22 +1499,32 @@ document.addEventListener('submit', async (ev) => {
     const tokenInput = f.token.value.trim();
     const g = { repo: f.repo.value.trim(), ramo: f.ramo.value.trim(), caminho: f.caminho.value.trim(), token: tokenInput || configGithub().token };
     const nota = f.nota?.value?.trim() || '';
+    const modo = f.querySelector('input[name="modoPub"]:checked')?.value === 'pr' ? 'pr' : 'direto';
     const lembrar = f.lembrar.checked;
     if (!haRascunho()) return avisar('Não há alterações por publicar.');
     try { localStorage.setItem(CHAVE_GITHUB, JSON.stringify({ repo: g.repo, ramo: g.ramo, caminho: g.caminho })); } catch { /* ignora */ }
     if (!g.token) return avisar('Indique o token de acesso.');
     const b = f.querySelector('button[type="submit"]');
     b.disabled = true;
-    b.textContent = 'A publicar…';
+    b.textContent = modo === 'pr' ? 'A criar proposta…' : 'A publicar…';
     try {
-      await publicarGithub(g, nota);
+      const res = await publicarGithub(g, nota, { modo });
       try {
         sessionStorage.setItem(CHAVE_TOKEN_SESSAO, g.token);
         if (lembrar) localStorage.setItem(CHAVE_GITHUB, JSON.stringify({ repo: g.repo, ramo: g.ramo, caminho: g.caminho, token: g.token }));
       } catch { /* ignora */ }
       actualizarFaixa();
       render();
-      avisar('Publicado. A página pública actualiza-se dentro de 1 a 2 minutos.');
+      if (res?.modo === 'pr') {
+        abrirDialogo(`
+          <button class="btn fechar" data-fechar aria-label="Fechar">${icone('x', 16)}</button>
+          <h2 id="dialogo-titulo">Proposta criada (Pull Request #${esc(res.prNumero)})</h2>
+          <p>As suas alterações foram submetidas num ramo separado para revisão antes de entrarem em <code>${esc(g.ramo)}</code>.</p>
+          <div class="pr-caixa">${ligacaoSegura(res.prUrl, res.prUrl)}</div>
+          <div class="accoes"><button type="button" class="btn btn-primario" data-fechar>OK</button></div>`);
+      } else {
+        avisar('Publicado (esquema v2 particionado). A página pública actualiza-se dentro de 1 a 2 minutos.');
+      }
     } catch (err) {
       b.disabled = false;
       b.textContent = 'Publicar alterações';
@@ -1354,6 +1583,20 @@ function versaoMaisRecente(remota, local) {
   return false;
 }
 
+function detectarAssetInstalador(assets = []) {
+  const ua = navigator.userAgent || '';
+  const padrao = /Windows/i.test(ua)
+    ? /_x64-setup\.exe$/i
+    : /Macintosh|Mac OS/i.test(ua)
+      ? /_universal\.dmg$/i
+      : /Linux/i.test(ua)
+        ? /\.AppImage$/i
+        : null;
+  if (!padrao) return null;
+  const hit = assets.find((a) => padrao.test(a?.name || '') && urlSegura(a?.browser_download_url));
+  return hit ? { nome: hit.name, url: hit.browser_download_url } : null;
+}
+
 async function verificarActualizacaoApp() {
   try {
     const r = await fetch('https://api.github.com/repos/lspinhia/Area-C/releases/latest', { cache: 'no-store' });
@@ -1362,9 +1605,14 @@ async function verificarActualizacaoApp() {
     const tag = String(j.tag_name || '');
     const ignorada = (() => { try { return localStorage.getItem(CHAVE_UPDATE_IGNORADA) || ''; } catch { return ''; } })();
     if (!tag || tag === ignorada || !versaoMaisRecente(tag, VERSAO_APP)) return;
+    const asset = detectarAssetInstalador(j.assets || []);
+    appState.atualizacaoInfo = { tag, asset, url: j.html_url || 'https://github.com/lspinhia/Area-C/releases/latest' };
     const f = $('#faixa-update');
     if (!f) return;
-    f.innerHTML = `Nova versão disponível: <b>${esc(tag)}</b> (actual: v${esc(VERSAO_APP)}). <a class="btn" href="https://github.com/lspinhia/Area-C/releases/latest" target="_blank" rel="noopener">Descarregar</a><button type="button" class="btn" data-fechar-update="${esc(tag)}">Ignorar</button>`;
+    const dlBtn = asset
+      ? `<a class="btn btn-primario" href="${esc(asset.url)}" target="_blank" rel="noopener">Descarregar para este sistema</a>`
+      : '';
+    f.innerHTML = `Nova versão disponível: <b>${esc(tag)}</b> (actual: v${esc(VERSAO_APP)}). ${dlBtn}<a class="btn" href="${esc(appState.atualizacaoInfo.url)}" target="_blank" rel="noopener">Notas da versão</a><button type="button" class="btn" data-fechar-update="${esc(tag)}">Ignorar</button>`;
     f.hidden = false;
   } catch { /* ignora */ }
 }
@@ -1423,6 +1671,13 @@ if (new URLSearchParams(location.search).has('editar')) {
 carregar().then(() => {
   actualizarFaixa();
   irPara();
+  try {
+    const vistaAntes = localStorage.getItem(CHAVE_ULTIMA_VERSAO_VISTA);
+    localStorage.setItem(CHAVE_ULTIMA_VERSAO_VISTA, VERSAO_APP);
+    if (vistaAntes && vistaAntes !== VERSAO_APP && !location.hash.startsWith('#ev/') && location.hash !== '#kiosk') {
+      setTimeout(() => mostrarNovidades(), 350);
+    }
+  } catch { /* ignora */ }
   if (window.__DADOS_EMBUTIDOS__) actualizarOnline();
   else window.addEventListener('focus', () => verificarDadosNovosPwa());
   if (window.__TAURI__ || window.__DADOS_EMBUTIDOS__) verificarActualizacaoApp();

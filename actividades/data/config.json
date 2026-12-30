@@ -1,0 +1,98 @@
+{
+  "versao": 2,
+  "actualizado": "2026-12-30T19:18:30.360Z",
+  "configuracao": {
+    "horarios": {
+      "clinica": {
+        "inicio": "12:00",
+        "fim": "13:00"
+      },
+      "externa": {
+        "inicio": "12:00",
+        "fim": "13:00"
+      },
+      "mensal": {
+        "inicio": "12:00",
+        "fim": "13:00"
+      },
+      "caml": {
+        "inicio": "12:00",
+        "fim": "13:00"
+      },
+      "visita": {
+        "inicio": "09:00",
+        "fim": "10:00"
+      }
+    },
+    "localPorDefeito": {
+      "clinica": "",
+      "externa": "",
+      "mensal": "",
+      "caml": "",
+      "visita": ""
+    },
+    "feriadosAdicionais": [
+      {
+        "data": "2026-12-31",
+        "nome": "Véspera de Ano Novo"
+      },
+      {
+        "data": "2027-02-09",
+        "nome": "Carnaval"
+      },
+      {
+        "data": "2027-12-24",
+        "nome": "Véspera de Natal"
+      }
+    ],
+    "pausas": [],
+    "datasRemovidas": [
+      "clinica|2027-01-05",
+      "clinica|2027-02-09",
+      "clinica|2027-07-06",
+      "clinica|2027-07-20",
+      "clinica|2027-07-27",
+      "clinica|2027-08-03",
+      "clinica|2027-08-17",
+      "clinica|2027-08-24",
+      "clinica|2027-08-31",
+      "clinica|2027-09-07",
+      "clinica|2027-09-14",
+      "clinica|2027-12-21",
+      "clinica|2027-12-28",
+      "externa|2027-07-13",
+      "externa|2027-08-10",
+      "mensal|2027-05-28",
+      "mensal|2027-06-25",
+      "mensal|2027-07-30",
+      "mensal|2027-08-27"
+    ],
+    "bloqueios": [],
+    "rotacao": {
+      "ordem": [
+        "1-D",
+        "2-A",
+        "2-C",
+        "UCIMI"
+      ],
+      "pesos": {
+        "1-D": 1,
+        "2-A": 1,
+        "2-C": 1,
+        "UCIMI": 1
+      },
+      "ordemMensal": [
+        "Área A",
+        "Área B",
+        "Área C",
+        "Área D"
+      ],
+      "pesosMensal": {
+        "Área A": 1,
+        "Área B": 1,
+        "Área C": 1,
+        "Área D": 1
+      }
+    }
+  }
+}

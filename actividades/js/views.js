@@ -1,7 +1,8 @@
 // Vistas principais da aplicação: Início, Calendário, Tipos, Arquivo Científico, Estatísticas, Edição, Definições e Modo Ecrã (Kiosk).
 import {
-  TIPOS, ENFERMARIAS, SETORES, ESTADOS, TAGS_TEMATICAS, responsavel, iso, deIso, somarDias, pad,
+  TIPOS, ENFERMARIAS, AREAS, SETORES, ESTADOS, TAGS_TEMATICAS, responsavel, iso, deIso, somarDias, pad,
   resumoAlteracoes, diferencasEvento, ordenar, urlSegura, slugSector, correspondePesquisa,
+  coberturaCurricular, normalizarCoi, COI_CAMPOS, formatarUrlReferencia, bloqueiosNaData,
 } from './regras.js';
 import { tituloEvento } from './ics.js';
 import { qrSvg } from './qr.js';
@@ -11,7 +12,7 @@ import {
   hojeIso, fmt, fmtCurta, fmtLonga, fmtMes, fmtDiaMes, nomeMes, DIAS, minutos,
   inicioSemana, contagem, itemLista, oradoresTexto, respTexto, nomeCurto, estiloResp, linhaResp,
   cor, etiquetaEstado, eDoMeuSector, textoContagemDias, estadoEmDireto, etiquetaProntidao,
-  haRascunho, eventosFiltrados, eventosDoMesSemDuplicar, urlIcs, urlIcsSector, urlManual, BASE_PUBLICA,
+  haRascunho, eventosFiltrados, eventosDoMesSemDuplicar, urlIcs, urlIcsSector, urlIcsTema, urlManual, BASE_PUBLICA,
   TIPOS_SESSAO, CHAVE_BASE, TEMAS, ESQUEMAS, FONTES, aparencia, modoEfectivo, fonteInstalada, iconeAppUrl,
 } from './state.js';
 import { configGithub } from './github.js';
@@ -234,11 +235,14 @@ function vistaMes(movel) {
     const fora = dia.getMonth() !== d.getMonth();
     if (i === 35 && fora) break;
     const f = fer.get(s);
+    const bls = bloqueiosNaData(appState.dados.configuracao?.bloqueios, s);
+    const blTodos = bls.filter((b) => !b.ambito || b.ambito === 'todos');
     const sel = movel && vista.diaSel === s ? 'seleccionado' : '';
     const btnAdd = !movel && appState.edicao ? `<button type="button" class="btn-dia-novo" data-novo data-data="${s}" aria-label="Nova actividade em ${esc(fmtLonga(s))}" title="Nova actividade neste dia">+</button>` : '';
-    html += `<div class="dia ${fora ? 'fora' : ''} ${f && !f.facultativo ? 'feriado' : ''} ${s === hoje ? 'hoje' : ''} ${sel}" data-drop-data="${s}" ${movel ? `data-dia="${s}" tabindex="0" role="button" aria-label="${esc(fmtLonga(s))}"` : ''}>
+    html += `<div class="dia ${fora ? 'fora' : ''} ${f && !f.facultativo ? 'feriado' : ''} ${blTodos.length ? 'bloqueio' : ''} ${s === hoje ? 'hoje' : ''} ${sel}" data-drop-data="${s}" ${movel ? `data-dia="${s}" tabindex="0" role="button" aria-label="${esc(fmtLonga(s))}"` : ''}>
       <div class="dia-topo"><span class="num-dia">${dia.getDate()}</span>${btnAdd}</div>
       ${f ? `<span class="nome-feriado">${esc(f.nome.replace(/ \(.*\)/, ''))}</span>` : ''}
+      ${!movel && bls.length ? `<span class="nome-bloqueio" title="${esc(bls.map((b) => `${b.nome}${b.alvo ? ' (' + b.alvo + ')' : ''}`).join(', '))}">${esc(bls[0].nome || 'Bloqueio')}</span>` : ''}
       ${(porDia.get(s) || []).map((e) => movel
         ? `<span class="evento-chip ${e.estado === 'cancelada' ? 'cancelado' : ''} ${eDoMeuSector(e) ? 'meu-sector-destaque' : ''}" style="--c:${cor(e)}" aria-hidden="true"></span>`
         : `<button class="evento-chip ${e.estado === 'cancelada' ? 'cancelado' : ''} ${eDoMeuSector(e) ? 'meu-sector-destaque' : ''} ${appState.edicao ? 'arrastavel' : ''}" ${appState.edicao ? `draggable="true" data-drag-id="${esc(e.id)}"` : ''} style="--c:${cor(e)}" data-ev="${esc(e.id)}" title="${esc(tituloEvento(e))}">${esc(e.inicio)} ${esc(nomeCurto(e))}${linhaResp(e)}</button>`).join('')}
@@ -444,8 +448,9 @@ export function renderTipo(tipo) {
 export function renderArquivo() {
   const q = vista.arquivoQ.trim();
   const comConteudo = appState.dados.eventos.filter(
-    (e) => e.estado !== 'cancelada' && (e.titulo || e.resumo || (e.tags || []).length || (e.anexos || []).length),
+    (e) => e.estado !== 'cancelada' && (e.titulo || e.resumo || e.objectivos || (e.mensagensChave || []).length || (e.referencias || []).length || (e.tags || []).length || (e.anexos || []).length),
   );
+  const comRefs = comConteudo.filter((e) => (e.referencias || []).length || (e.mensagensChave || []).length).length;
   const filtrados = comConteudo
     .filter((e) => {
       if (vista.arquivoAno && !e.data.startsWith(String(vista.arquivoAno))) return false;
@@ -461,7 +466,7 @@ export function renderArquivo() {
 
   main.innerHTML = `
     <div class="cabecalho-sep">
-      <div><h2>${icone('book', 20)} Arquivo Científico</h2><p>Repositório pesquisável de sessões com tema, pontos-chave (sem dados de doentes), áreas temáticas e apresentações/bibliografia.</p></div>
+      <div><h2>${icone('book', 20)} Arquivo Científico</h2><p>Repositório pesquisável com objectivos, mensagens-chave, referências DOI/PubMed, áreas temáticas e anexos (${comConteudo.length} sessão(ões)${comRefs ? ` · ${comRefs} com referências/take-home` : ''}).</p></div>
     </div>
     <div class="barra">
       <input type="search" placeholder="Pesquisar tema, ponto-chave, orador, anexo…" value="${esc(vista.arquivoQ)}" data-campo-vista="arquivoQ" style="flex:1;min-width:220px" aria-label="Pesquisar no arquivo">
@@ -480,7 +485,14 @@ export function renderArquivo() {
             </div>
             <h3>${esc(e.titulo || 'Sessão sem título')}</h3>
             ${oradoresTexto(e) ? `<p class="arquivo-meta">${esc(oradoresTexto(e))}${e.moderador ? ` · Moderação: ${esc(e.moderador)}` : ''}</p>` : ''}
+            ${e.objectivos ? `<p class="arquivo-resumo"><b>Objectivos:</b> ${esc(e.objectivos)}</p>` : ''}
+            ${(e.mensagensChave || []).length ? `<ul class="takehome-lista">${e.mensagensChave.slice(0, 4).map((m) => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
             ${e.resumo ? `<p class="arquivo-resumo">${esc(e.resumo)}</p>` : ''}
+            ${(e.referencias || []).length ? `<div class="ref-lista">${e.referencias.map((rf) => {
+              const u = formatarUrlReferencia(rf);
+              const rot = rf.titulo || rf.doi || rf.url || 'Referência';
+              return u ? `<a class="ref-pill" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${icone('external-link', 11)}${esc(rot)}</a>` : `<span class="tag-pill">${esc(rot)}</span>`;
+            }).join('')}</div>` : ''}
             ${(e.tags || []).length ? `<div class="tags-inline">${e.tags.map((tg) => `<span class="tag-pill">${esc(tg)}</span>`).join('')}</div>` : ''}
             ${(e.anexos || []).length ? `<div class="arquivo-anexos">${e.anexos.map((a) => `<span class="anexo-link">${icone('external-link', 12)}${ligacaoSegura(a.url, a.nome || a.url)}</span>`).join('')}</div>` : ''}
             <div class="barra" style="margin:10px 0 0">
@@ -564,8 +576,19 @@ export function renderEstatisticas() {
       : '<p class="vazio">Sem dados.</p>';
   };
   const patrocinadores = new Map();
-  for (const e of doAno.filter((x) => x.tipo === 'externa' && x.patrocinador && x.estado !== 'cancelada'))
-    patrocinadores.set(e.patrocinador, (patrocinadores.get(e.patrocinador) || 0) + 1);
+  const coiResumo = new Map();
+  for (const e of doAno.filter((x) => x.tipo === 'externa' && x.estado !== 'cancelada')) {
+    if (e.patrocinador) patrocinadores.set(e.patrocinador, (patrocinadores.get(e.patrocinador) || 0) + 1);
+    const pat = String(e.patrocinador || '').trim() || 'Por indicar';
+    const coi = normalizarCoi(e);
+    const feitos = COI_CAMPOS.filter(([k]) => coi[k]).length;
+    const cur = coiResumo.get(pat) || { total: 0, completas: 0, itens: 0 };
+    cur.total++;
+    cur.itens += feitos;
+    if (feitos === COI_CAMPOS.length) cur.completas++;
+    coiResumo.set(pat, cur);
+  }
+  const cob = coberturaCurricular(doAno, ano);
   const porResp = (tipo) => {
     const m = new Map();
     for (const e of doAno.filter((x) => x.tipo === tipo && x.estado !== 'cancelada')) {
@@ -622,7 +645,14 @@ export function renderEstatisticas() {
       </section>
       <section class="cartao grafico" style="grid-column:1/-1"><h3>Actividades previstas por mês</h3>${svg}${legenda()}</section>
       <section class="cartao"><h3>Rotação por sector (Sessão Clínica)</h3><p style="margin-top:0;color:var(--suave);font-size:.9rem">${esc(rotacaoMsg)}</p>${barrasH(new Map(setoresRotacao), 'setor')}</section>
-      <section class="cartao"><h3>Cobertura por área temática (tags)</h3>${barrasH(tagsMapa, 'tag')}</section>
+      <section class="cartao"><h3>Cobertura curricular (${cob.pct}%)</h3>
+        <p style="margin-top:0;color:var(--suave);font-size:.85rem">${cob.cobertos.length} de ${cob.cobertos.length + cob.lacunas.length} domínios essenciais de Medicina Interna abordados em ${ano}.</p>
+        ${barrasH(tagsMapa, 'tag')}
+        ${cob.lacunas.length ? `<div style="margin-top:10px"><small style="color:var(--suave);font-weight:600">Domínios sem sessões em ${ano}:</small><div class="lacuna-grelha">${cob.lacunas.map((lg) => appState.edicao ? `<button type="button" class="lacuna-pill" data-novo="clinica" data-tag="${esc(lg)}" title="Criar sessão com este domínio">+ ${esc(lg)}</button>` : `<span class="lacuna-pill">${esc(lg)}</span>`).join('')}</div></div>` : '<p style="color:var(--ok);font-size:.85rem;margin-top:8px">Todos os domínios essenciais estão cobertos neste ano!</p>'}
+      </section>
+      <section class="cartao"><h3>Transparência de patrocínios &amp; COI</h3>
+        ${coiResumo.size ? `<div class="tabela-envolvente"><table><thead><tr><th>Patrocinador</th><th class="num">Sessões</th><th class="num">COI completa</th><th class="num">Checklist</th></tr></thead><tbody>${[...coiResumo.entries()].sort((a, b) => b[1].total - a[1].total).map(([p, st]) => `<tr><td>${esc(p)}</td><td class="num">${st.total}</td><td class="num">${st.completas}/${st.total}</td><td class="num">${st.itens}/${st.total * COI_CAMPOS.length}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Sem sessões externas registadas neste ano.</p>'}
+      </section>
       <section class="cartao"><h3>Sessões por orador</h3><p style="margin-top:0;color:var(--suave);font-size:.82rem">Clique num nome para ver todas as participações (como orador e moderador).</p>${barrasH(oradores, 'orador')}</section>
       <section class="cartao"><h3>Intervenções por grau do orador</h3>${barrasH(graus, '')}</section>
       <section class="cartao"><h3>Sessões externas por patrocinador</h3>${barrasH(patrocinadores, 'patrocinador')}</section>
@@ -698,6 +728,11 @@ export function renderEdicao() {
           <label class="largo">Token de acesso pessoal<input name="token" type="password" autocomplete="off" value="" placeholder="${g.token ? 'Token guardado (deixe em branco para manter)' : 'github_pat_…'}"></label>
           ${g.token ? `<p class="largo" style="margin:-6px 0 0;font-size:.8rem;color:var(--ok)">${g.lembrar ? 'Token guardado neste dispositivo.' : 'Token activo nesta sessão (apaga-se ao fechar o navegador).'}</p>` : ''}
           <label class="linha largo"><input type="checkbox" name="lembrar" ${g.lembrar ? 'checked' : ''}> Lembrar o token neste dispositivo (não use em computadores partilhados)</label>
+          <div class="largo modo-pub">
+            <label class="chip"><input type="radio" name="modoPub" value="direto" checked>Publicar directamente (<code>${esc(g.ramo)}</code>)</label>
+            <label class="chip"><input type="radio" name="modoPub" value="pr">Submeter como proposta (Pull Request)</label>
+          </div>
+          <p class="largo vazio" style="margin:-4px 0 0;font-style:normal;font-size:.78rem">O modo proposta cria um ramo e um Pull Request para revisão (requer permissão <i>Pull requests: Read and write</i> no token).</p>
           <div class="largo" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
             <button type="button" class="ligacao-btn" data-esquecer-token>Esquecer o token</button>
             <button type="button" class="btn btn-mini" data-carregar-historico>${icone('history', 14)}Ver histórico de publicações</button>
@@ -710,9 +745,22 @@ export function renderEdicao() {
         <p>Automatize tarefas recorrentes e mantenha as estatísticas limpas.</p>
         <div class="ferramentas-lista">
           <button type="button" class="btn" data-abrir-fechar-passadas>${icone('check', 15)}Fechar sessões passadas em bloco${passadasPlaneadas ? ` (${passadasPlaneadas})` : ''}</button>
-          <button type="button" class="btn" data-abrir-rotacao>${icone('sparkles', 15)}Distribuir sectores automaticamente</button>
+          <button type="button" class="btn" data-abrir-rotacao>${icone('sparkles', 15)}Rotação inteligente 2.0 (sectores / áreas)</button>
           <button type="button" class="btn" data-abrir-equipa>${icone('users', 15)}Directório de equipa e unificar nomes</button>
         </div>
+      </section>
+      <section class="cartao"><h3>Congressos e indisponibilidades</h3>
+        <p>Bloqueios usados como alerta no formulário e ignorados automaticamente pela rotação inteligente.</p>
+        <ul class="lista">${(cfg.bloqueios || []).map((b, i) => `<li style="padding:6px 0;display:flex;gap:8px;align-items:center;font-size:.86rem"><span><b>${esc(b.nome || 'Bloqueio')}</b> · ${esc(fmtCurta(b.inicio))} – ${esc(fmtCurta(b.fim))}<br><small class="vazio" style="font-style:normal">${b.ambito === 'todos' ? 'Toda a Área C' : b.ambito === 'sector' ? `Sector/Área: ${esc(b.alvo)}` : `Membro: ${esc(b.alvo)}`}</small></span><span style="flex:1"></span><button class="btn btn-perigo btn-mini" data-remover-bloqueio="${i}" aria-label="Remover">✕</button></li>`).join('') || '<li class="vazio">Nenhum bloqueio registado.</li>'}</ul>
+        <form data-form-bloqueio class="formulario" style="margin-top:8px">
+          <label>Início<input type="date" name="inicio" required></label>
+          <label>Fim<input type="date" name="fim" required></label>
+          <label class="largo">Descrição (ex.: Congresso Nacional MI)<input name="nome" required placeholder="CNMI, ESC, férias…"></label>
+          <label>Âmbito<select name="ambito"><option value="todos">Toda a Área C</option><option value="sector">Sector / Área</option><option value="membro">Membro da equipa</option></select></label>
+          <label>Alvo (se aplicável)<input name="alvo" list="dl-bloqueio-alvos" placeholder="Ex.: 1-D, Área C ou nome"></label>
+          <datalist id="dl-bloqueio-alvos">${[...SETORES.filter((s) => s !== 'Outro'), ...AREAS.filter((a) => a !== 'Outro'), ...(appState.dados.equipa || []).map((m) => m.nome)].map((v) => `<option value="${esc(v)}">`).join('')}</datalist>
+          <div class="largo"><button type="submit" class="btn">Acrescentar bloqueio</button></div>
+        </form>
       </section>
       <section class="cartao"><h3>Gerar sessões periódicas</h3>
         <p>Cria as sessões clínicas (terças-feiras), externas (2.ª terça-feira) e mensais (última sexta-feira) de um ano, excluindo feriados nacionais, o 13 de Junho e os períodos de pausa. Não duplica sessões já existentes.</p>
@@ -821,11 +869,15 @@ function htmlGeral() {
       ${grupoOpcoes('Sector preferido', 'def-meu-sector', [['', '<b>Nenhum</b><small>Ver todos por igual</small>'], ...SETORES.filter((s) => s !== 'Outro').map((s) => [s, `<b>${esc(s)}</b>`])], appState.meuSector)}
       ${sectorIcsHtml}
     </section>
-    <section class="cartao" style="margin-top:16px"><h3>Calendários .ics por sector</h3>
-      <p class="vazio" style="margin-top:0">Cada feed inclui as sessões do sector seleccionado mais as Sessões Externas e Mensais do Serviço.</p>
+    <section class="cartao" style="margin-top:16px"><h3>Calendários .ics por sector e tema</h3>
+      <p class="vazio" style="margin-top:0">Cada feed por sector inclui as sessões do sector seleccionado mais as Sessões Externas e Mensais do Serviço.</p>
       <div class="ferramentas">
         ${SETORES.filter((s) => s !== 'Outro').map((s) => `<button type="button" class="btn btn-mini" data-copiar="${esc(urlIcsSector(s))}">${icone('copy', 13)}${esc(s)}</button>`).join('')}
       </div>
+      ${(() => {
+        const tagsUsadas = [...new Set(appState.dados.eventos.filter((e) => e.estado !== 'cancelada').flatMap((e) => e.tags || []))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
+        return tagsUsadas.length ? `<details class="removidas-detalhe"><summary>Feeds por área temática (${tagsUsadas.length})</summary><div class="ferramentas" style="margin-top:8px">${tagsUsadas.map((tg) => `<button type="button" class="btn btn-mini" data-copiar="${esc(urlIcsTema(tg))}">${icone('copy', 13)}${esc(tg)}</button>`).join('')}</div></details>` : '';
+      })()}
     </section>
     <section class="cartao" style="margin-top:16px"><h3>Dados e ferramentas</h3>
       <p>${dadosEm} Sem dados clínicos de doentes.</p>
@@ -861,7 +913,7 @@ function infoTecnica(versaoApp, dataVersao) {
     ['Navegador', navigator.userAgent],
     ['Idioma', navigator.language],
     ['Ecrã', `${window.innerWidth} × ${window.innerHeight} px, densidade ${window.devicePixelRatio}`],
-    ['Tecnologia', 'HTML, CSS e JavaScript nativos (módulos ES modulares), sem dependências externas; service worker para uso sem rede; dados em JSON'],
+    ['Tecnologia', 'HTML, CSS e JavaScript nativos (módulos ES modulares), zero dependências externas; Esquema v2 particionado por ano (JSON) com IDs estáveis de equipa; service worker offline; Git Data API com Pull Requests'],
     ['Código-fonte', 'https://github.com/lspinhia/Area-C', 'lig-fonte'],
     ['Manual do utilizador', `${BASE_PUBLICA}Manual-Utilizador-Area-C.pdf`, 'lig-manual'],
     ['Sítio público', 'https://lspinhia.github.io/Area-C/', 'lig-sitio'],
@@ -877,7 +929,7 @@ function htmlAcerca(versaoApp, dataVersao) {
   return `
     <section class="cartao"><h3>Acerca</h3>
       <dl class="tecnico">${linhas}</dl>
-      <div class="accoes" style="justify-content:flex-start"><button class="btn" data-copiar-info>Copiar informação técnica</button></div>
+      <div class="accoes" style="justify-content:flex-start"><button class="btn" data-copiar-info>Copiar informação técnica</button><button class="btn" data-ver-novidades>${icone('sparkles', 14)}Novidades da v${esc(versaoApp)}</button></div>
     </section>`;
 }
 

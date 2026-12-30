@@ -1,0 +1,100 @@
+// Testes E2E de fumo e layout (Playwright) para desktop e telemóvel.
+// Requer Playwright instalado (executado automaticamente em .github/workflows/e2e.yml).
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, mkdirSync } from 'node:fs';
+import { extname, join, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium } = require('playwright');
+
+const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'actividades');
+const outDir = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'e2e-shots');
+mkdirSync(outDir, { recursive: true });
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.svg': 'image/svg+xml',
+  '.pdf': 'application/pdf',
+};
+
+const srv = createServer((req, res) => {
+  const urlPath = (req.url || '/').split('?')[0];
+  let alvo = join(raiz, urlPath === '/' ? 'index.html' : urlPath);
+  if (!alvo.startsWith(raiz) || !existsSync(alvo)) {
+    res.writeHead(404);
+    res.end('Not found');
+    return;
+  }
+  res.writeHead(200, { 'Content-Type': MIME[extname(alvo)] || 'application/octet-stream' });
+  res.end(readFileSync(alvo));
+});
+
+await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+const port = srv.address().port;
+const baseUrl = `http://127.0.0.1:${port}/`;
+
+const browser = await chromium.launch();
+try {
+  // --- Desktop ---
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  const page = await ctx.newPage();
+  const erros = [];
+  page.on('pageerror', (e) => erros.push(`pageerror: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') erros.push(`console: ${m.text()}`); });
+
+  await page.goto(baseUrl, { waitUntil: 'networkidle' });
+  const versaoTxt = await page.locator('#rodape-versao').textContent();
+  assert.match(versaoTxt || '', /2\.0\.0/);
+  await page.screenshot({ path: join(outDir, 'desktop-inicio.png') });
+
+  // Calendário
+  await page.goto(`${baseUrl}#calendario`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.mes');
+  await page.screenshot({ path: join(outDir, 'desktop-calendario.png') });
+
+  // Pesquisa global insensível a acentos
+  await page.keyboard.press('/');
+  await page.fill('#paleta-q', 'sessao');
+  await page.waitForSelector('.paleta-item');
+  await page.keyboard.press('Escape');
+
+  // Arquivo, Estatísticas, Kiosk
+  await page.goto(`${baseUrl}#arquivo`, { waitUntil: 'networkidle' });
+  await page.goto(`${baseUrl}#estatisticas`, { waitUntil: 'networkidle' });
+  await page.screenshot({ path: join(outDir, 'desktop-estatisticas.png') });
+  await page.goto(`${baseUrl}#kiosk`, { waitUntil: 'networkidle' });
+  await page.waitForSelector('.kiosk-ecra');
+  await page.screenshot({ path: join(outDir, 'desktop-kiosk.png') });
+
+  assert.deepEqual(erros, [], `Erros no desktop: ${erros.join('; ')}`);
+  await ctx.close();
+
+  // --- Mobile ---
+  const mctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const mpage = await mctx.newPage();
+  const merros = [];
+  mpage.on('pageerror', (e) => merros.push(`pageerror: ${e.message}`));
+  await mpage.goto(baseUrl, { waitUntil: 'networkidle' });
+  const overflow = await mpage.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
+  assert.equal(overflow, false, 'Não deve haver overflow horizontal no telemóvel (Início)');
+  await mpage.screenshot({ path: join(outDir, 'mobile-inicio.png') });
+  assert.deepEqual(merros, [], `Erros no mobile: ${merros.join('; ')}`);
+  await mctx.close();
+
+  console.log('E2E Playwright passou sem erros (desktop + mobile).');
+} finally {
+  await browser.close();
+  srv.close();
+}

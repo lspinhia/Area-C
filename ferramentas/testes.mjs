@@ -8,8 +8,10 @@ import {
   prontidaoEvento, distribuirRotacao, normalizarNome, detetarNomesSemelhantes,
   unificarNomeParticipante, filtrarEventosSector, diferencasEvento,
   formatarResumoSemana, formatarPedidoTema, slugSector, correspondePesquisa, dataIsoValida, horaValida,
+  migrarParaV2, particionarDadosV2, reunirDadosV2, verificarDadosDoentes, coberturaCurricular,
+  normalizarCoi, formatarUrlReferencia,
 } from '../actividades/js/regras.js';
-import { gerarIcs } from '../actividades/js/ics.js';
+import { gerarIcs, urlGoogleCalendar, urlOutlookCalendar } from '../actividades/js/ics.js';
 import { qrMatriz, qrSvg } from '../actividades/js/qr.js';
 
 const dados = JSON.parse(readFileSync(new URL('../actividades/data/actividades.json', import.meta.url), 'utf8'));
@@ -417,4 +419,71 @@ test('qrMatriz suporta versões 6 a 10 (até 271 bytes) com BCH de versão', () 
     assert.equal(m10.modulos[m10.tamanho - 11 + (k % 3)][Math.floor(k / 3)], bit);
     assert.equal(m10.modulos[Math.floor(k / 3)][m10.tamanho - 11 + (k % 3)], bit);
   }
+});
+
+test('migrarParaV2, particionarDadosV2 e reunirDadosV2 preservam dados e ligam IDs estáveis', () => {
+  const v2 = migrarParaV2(dados);
+  assert.equal(v2.versao, 2);
+  assert.equal(v2.eventos.length, dados.eventos.length);
+  assert.equal(v2.equipa.length, dados.equipa.length);
+  assert.ok(v2.equipa.every((m) => typeof m.id === 'string' && m.id.startsWith('m-')));
+  const part = particionarDadosV2(v2);
+  assert.deepEqual(part.index.anos, [2027]);
+  const reunido = reunirDadosV2({
+    index: part.index,
+    config: part.config,
+    equipa: part.equipa,
+    anosLista: [...part.anos.values()],
+  });
+  assert.deepEqual(validarDados(reunido), []);
+  assert.equal(reunido.eventos.length, dados.eventos.length);
+  assert.equal(reunido.equipa.length, dados.equipa.length);
+});
+
+test('verificarDadosDoentes detecta PII mas não bloqueia conteúdo clínico normal', () => {
+  assert.equal(verificarDadosDoentes('Insuficiência cardíaca NYHA III: guidelines ESC 2026').length, 0);
+  assert.ok(verificarDadosDoentes('Doente com SNS: 123456789').some((a) => a.motivo.includes('SNS')));
+  assert.ok(verificarDadosDoentes('Processo 987654 analisado').some((a) => a.motivo.includes('processo')));
+  assert.ok(verificarDadosDoentes('DN: 12/03/1954').some((a) => a.motivo.includes('nascimento')));
+  assert.ok(verificarDadosDoentes('Contacto 912345678').some((a) => a.motivo.includes('telefónico')));
+  assert.ok(verificarDadosDoentes('Caso da doente A. B.').some((a) => a.motivo.includes('Iniciais')));
+});
+
+test('distribuirRotacao v2 suporta pesos, bloqueios e Sessão Mensal', () => {
+  const evs = [
+    { id: 'c1', tipo: 'clinica', data: '2028-01-04', inicio: '12:00', fim: '13:00', estado: 'planeada', setorResponsavel: '' },
+    { id: 'c2', tipo: 'clinica', data: '2028-01-11', inicio: '12:00', fim: '13:00', estado: 'planeada', setorResponsavel: '' },
+    { id: 'c3', tipo: 'clinica', data: '2028-01-18', inicio: '12:00', fim: '13:00', estado: 'planeada', setorResponsavel: '' },
+    { id: 'm1', tipo: 'mensal', data: '2028-01-28', inicio: '12:00', fim: '13:00', estado: 'planeada', areaResponsavel: '' },
+  ];
+  const rClin = distribuirRotacao(evs, 2028, ['1-D', '2-A'], '', {
+    tipo: 'clinica',
+    pesos: { '1-D': 2, '2-A': 1 },
+    bloqueios: [{ inicio: '2028-01-01', fim: '2028-01-06', nome: 'Bloqueio 1-D', ambito: 'sector', alvo: '1-D' }],
+  });
+  assert.equal(rClin.atribuicoes[0].setor, '2-A', 'salta 1-D bloqueado no dia 4');
+  assert.equal(rClin.atribuicoes[1].setor, '1-D');
+  assert.equal(rClin.atribuicoes[2].setor, '1-D', 'peso 2 dá segunda sessão a 1-D antes de repetir 2-A');
+  const rMens = distribuirRotacao(evs, 2028, ['Área A', 'Área B'], '', { tipo: 'mensal' });
+  assert.equal(rMens.atribuicoes.length, 1);
+  assert.equal(rMens.atribuicoes[0].setor, 'Área A');
+});
+
+test('COI checklist, referências DOI/PMID, cobertura curricular e deep links de calendário', () => {
+  assert.equal(formatarUrlReferencia({ doi: '10.1056/NEJMoa2400001' }), 'https://doi.org/10.1056/NEJMoa2400001');
+  assert.equal(formatarUrlReferencia({ doi: 'PMID: 38123456' }), 'https://pubmed.ncbi.nlm.nih.gov/38123456/');
+  const ext = {
+    id: 'ext1', tipo: 'externa', estado: 'planeada', titulo: 'Tema', oradores: [{ nome: 'Ana' }],
+    local: 'Sala 1', patrocinador: 'Lab', coiChecklist: { declaracaoRecebida: true, diapositivosRevistos: false, neutralidadeVerificada: true },
+  };
+  assert.equal(normalizarCoi(ext).declaracaoRecebida, true);
+  const p = prontidaoEvento(ext);
+  assert.ok(p.emFalta.includes('Diapositivos revistos'));
+  const cob = coberturaCurricular([{ id: 't1', tipo: 'clinica', data: '2027-02-02', estado: 'realizada', tags: ['Cardiologia', 'Pneumologia'] }], 2027);
+  assert.equal(cob.cobertos.length, 2);
+  assert.ok(cob.lacunas.includes('Oncologia'));
+  const gUrl = urlGoogleCalendar({ id: 'g1', tipo: 'clinica', data: '2027-02-02', inicio: '12:00', fim: '13:00', titulo: 'Teste', local: 'Anfiteatro', estado: 'planeada' });
+  const oUrl = urlOutlookCalendar({ id: 'g1', tipo: 'clinica', data: '2027-02-02', inicio: '12:00', fim: '13:00', titulo: 'Teste', local: 'Anfiteatro', estado: 'planeada' });
+  assert.ok(gUrl.startsWith('https://calendar.google.com/calendar/render?') && gUrl.includes('20270202T120000'));
+  assert.ok(oUrl.startsWith('https://outlook.live.com/calendar/0/action/compose?') && oUrl.includes('2027-02-02T12%3A00%3A00'));
 });

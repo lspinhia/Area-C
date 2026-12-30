@@ -50,6 +50,55 @@ export function tituloEvento(e) {
   return `${t}${area}${e.titulo ? ': ' + e.titulo : ''}`;
 }
 
+function descricaoEventoCalendario(e) {
+  const oradores = (e.oradores || []).map((o) => (o.grau ? `${o.nome} (${o.grau})` : o.nome)).join('; ');
+  const msgs = Array.isArray(e.mensagensChave) && e.mensagensChave.length
+    ? `Mensagens-chave:\n${e.mensagensChave.map((m) => `• ${m}`).join('\n')}`
+    : '';
+  return [
+    TIPOS[e.tipo]?.nome,
+    e.titulo && `Tema: ${e.titulo}`,
+    oradores && `Orador(es): ${oradores}`,
+    e.moderador && `Moderador: ${e.moderador}`,
+    responsavel(e)?.valor && `${responsavel(e).rotulo}: ${responsavel(e).valor}`,
+    e.patrocinador && `Patrocinador: ${e.patrocinador}`,
+    e.enfermaria && `Enfermaria: ${e.enfermaria}`,
+    e.responsavel && `Responsável: ${e.responsavel}`,
+    e.objectivos && `Objectivos: ${e.objectivos}`,
+    msgs,
+    e.ligacao && `Ligação: ${e.ligacao}`,
+    `Estado: ${ESTADOS[e.estado] || e.estado}`,
+    e.notas,
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+export function urlGoogleCalendar(e) {
+  const p = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: tituloEvento(e),
+    dates: `${dt(e.data, e.inicio)}/${dt(e.data, e.fim)}`,
+    ctz: 'Europe/Lisbon',
+    details: descricaoEventoCalendario(e),
+  });
+  if (e.local) p.set('location', e.local);
+  return `https://calendar.google.com/calendar/render?${p.toString()}`;
+}
+
+export function urlOutlookCalendar(e) {
+  const p = new URLSearchParams({
+    path: '/calendar/action/compose',
+    rru: 'addevent',
+    subject: tituloEvento(e),
+    startdt: `${e.data}T${e.inicio}:00`,
+    enddt: `${e.data}T${e.fim}:00`,
+    body: descricaoEventoCalendario(e),
+  });
+  if (e.local) p.set('location', e.local);
+  return `https://outlook.live.com/calendar/0/action/compose?${p.toString()}`;
+}
+
 export function gerarIcs(eventos, nomeCalendario = 'Actividades formativas e científicas — Medicina Interna, Área C') {
   const agora = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
   const linhas = [
@@ -64,22 +113,7 @@ export function gerarIcs(eventos, nomeCalendario = 'Actividades formativas e cie
     ...FUSO,
   ];
   for (const e of eventos) {
-    const oradores = (e.oradores || []).map((o) => (o.grau ? `${o.nome} (${o.grau})` : o.nome)).join('; ');
-    const desc = [
-      TIPOS[e.tipo]?.nome,
-      e.titulo && `Tema: ${e.titulo}`,
-      oradores && `Orador(es): ${oradores}`,
-      e.moderador && `Moderador: ${e.moderador}`,
-      responsavel(e)?.valor && `${responsavel(e).rotulo}: ${responsavel(e).valor}`,
-      e.patrocinador && `Patrocinador: ${e.patrocinador}`,
-      e.enfermaria && `Enfermaria: ${e.enfermaria}`,
-      e.responsavel && `Responsável: ${e.responsavel}`,
-      e.ligacao && `Ligação: ${e.ligacao}`,
-      `Estado: ${ESTADOS[e.estado] || e.estado}`,
-      e.notas,
-    ]
-      .filter(Boolean)
-      .join('\n');
+    const desc = descricaoEventoCalendario(e);
     linhas.push(
       'BEGIN:VEVENT',
       `UID:${e.id}@area-c-medicina`,

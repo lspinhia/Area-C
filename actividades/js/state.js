@@ -21,6 +21,7 @@ export const CHAVE_TEMA = 'actividades-tema';
 export const CHAVE_ESQUEMA = 'actividades-esquema';
 export const CHAVE_FONTE = 'actividades-fonte';
 export const CHAVE_CACHE_PUBLICADOS = 'actividades-publicados-cache';
+export const CHAVE_ULTIMA_VERSAO_VISTA = 'actividades-versao-vista';
 
 export const TIPOS_SESSAO = ['clinica', 'externa', 'mensal', 'caml', 'visita'];
 export const SEPARADORES = ['inicio', 'calendario', ...TIPOS_SESSAO, 'arquivo', 'estatisticas', 'edicao', 'definicoes', 'kiosk'];
@@ -55,6 +56,7 @@ export const appState = {
   historicoGithub: [],
   ultimoCheckPwa: 0,
   kioskActualizadoEm: '',
+  atualizacaoInfo: null,
 };
 
 export const vista = {
@@ -173,6 +175,12 @@ export function garantirConfiguracao(dados) {
   if (!Array.isArray(c.feriadosAdicionais)) c.feriadosAdicionais = [];
   if (!Array.isArray(c.pausas)) c.pausas = [];
   if (!Array.isArray(c.datasRemovidas)) c.datasRemovidas = [];
+  if (!Array.isArray(c.bloqueios)) c.bloqueios = [];
+  if (!c.rotacao || typeof c.rotacao !== 'object' || Array.isArray(c.rotacao)) c.rotacao = {};
+  if (!Array.isArray(c.rotacao.ordem) || !c.rotacao.ordem.length) c.rotacao.ordem = ['1-D', '2-A', '2-C', 'UCIMI'];
+  if (!c.rotacao.pesos || typeof c.rotacao.pesos !== 'object') c.rotacao.pesos = { '1-D': 1, '2-A': 1, '2-C': 1, UCIMI: 1 };
+  if (!Array.isArray(c.rotacao.ordemMensal) || !c.rotacao.ordemMensal.length) c.rotacao.ordemMensal = ['Área A', 'Área B', 'Área C', 'Área D'];
+  if (!c.rotacao.pesosMensal || typeof c.rotacao.pesosMensal !== 'object') c.rotacao.pesosMensal = { 'Área A': 1, 'Área B': 1, 'Área C': 1, 'Área D': 1 };
   return dados;
 }
 
@@ -357,6 +365,9 @@ export const urlIcs = (tipo = 'todas') =>
 
 export const urlIcsSector = (sector) =>
   urlIcs(`sector-${slugSector(sector)}`);
+
+export const urlIcsTema = (tag) =>
+  urlIcs(`tema-${slugSector(tag).toLowerCase()}`);
 
 export const urlManual = () =>
   window.__DADOS_EMBUTIDOS__ || !/^https?:$/.test(location.protocol) ? `${BASE_PUBLICA}Manual-Utilizador-Area-C.pdf` : 'Manual-Utilizador-Area-C.pdf';

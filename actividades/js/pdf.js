@@ -1,6 +1,7 @@
 // Exportação em PDF (lista por mês, calendário mensal, resumo formal por orador, cartaz e relatório anual).
 import {
   TIPOS, ESTADOS, ENFERMARIAS, responsavel, iso, deIso, somarDias, ordenar, urlSegura, sessoesDoParticipante,
+  coberturaCurricular, normalizarCoi, COI_CAMPOS, formatarUrlReferencia,
 } from './regras.js';
 import { tituloEvento } from './ics.js';
 import { qrSvg } from './qr.js';
@@ -148,33 +149,39 @@ export function construirCalendarioImpressao({ ano, meses, tipos, canceladas }) 
 }
 
 export function construirResumoOrador({ nome, ano }) {
-  const { todas, apresentacoes, moderacoes, grau } = sessoesDoParticipante(appState.dados.eventos, nome, ano || null);
+  const { todas, apresentacoes, moderacoes, grau, membro, dominios } = sessoesDoParticipante(appState.dados.eventos, nome, ano || null, appState.dados.equipa);
   const realizadas = todas.filter((x) => x.evento.estado === 'realizada').length;
   const periodo = ano ? `Ano ${ano}` : 'Todos os anos';
   const hojeTxt = new Intl.DateTimeFormat('pt-PT', { dateStyle: 'long' }).format(new Date());
   const porTipo = TIPOS_SESSAO.map((t) => [t, todas.filter((x) => x.evento.tipo === t).length]).filter(([, n]) => n > 0);
+  const metaExtra = [
+    membro?.setor ? `Sector ${membro.setor}` : '',
+    membro?.anoInternato ? membro.anoInternato : '',
+  ].filter(Boolean).join(' · ');
   const linhas = todas
     .map(({ evento: e, papeis }) => `<tr style="--c:${cor(e)}">
       <td class="d"><b>${esc(fmtDiaMes(e.data))}</b> <span>${esc(e.data.slice(0, 4))}</span></td>
       <td class="h">${esc(e.inicio)}–${esc(e.fim)}</td>
       <td class="t"><i class="pt" style="background:${cor(e)}"></i>${esc(TIPOS[e.tipo].curto)}</td>
-      <td>${esc(e.titulo) || '<span class="v">Tema por definir</span>'}${respTexto(e) ? `<br><small>${esc(responsavel(e)?.rotulo)}: ${esc(respTexto(e))}</small>` : ''}</td>
+      <td>${esc(e.titulo) || '<span class="v">Tema por definir</span>'}${respTexto(e) ? `<br><small>${esc(responsavel(e)?.rotulo)}: ${esc(respTexto(e))}</small>` : ''}${(e.tags || []).length ? `<br><small>${esc(e.tags.join(', '))}</small>` : ''}${e.objectivos ? `<br><small>${esc(e.objectivos.slice(0, 120))}</small>` : ''}</td>
       <td>${esc(papeis.join(' · '))}</td>
       <td class="s"><span class="es ${e.estado}">${SIMB_ESTADO[e.estado] || ''}</span> ${esc(ESTADOS[e.estado])}</td>
     </tr>`)
     .join('');
-  return `<div class="imp-retrato">${htmlCabImpressao('Declaração / Resumo de Actividades Formativas e Científicas', `${nome}${grau ? ` · ${grau}` : ''} · ${periodo}`)}
-    <div class="resumo-kpis">
-      <div class="resumo-kpi"><b>${todas.length}</b><span>Total de participações</span></div>
+  return `<div class="imp-retrato">${htmlCabImpressao('Portefólio / Declaração de Actividades Formativas e Científicas', `${nome}${grau ? ` · ${grau}` : ''}${metaExtra ? ` · ${metaExtra}` : ''} · ${periodo}`)}
+    <div class="resumo-kpis resumo-kpis-5">
+      <div class="resumo-kpi"><b>${todas.length}</b><span>Participações</span></div>
       <div class="resumo-kpi"><b>${apresentacoes}</b><span>Como orador</span></div>
       <div class="resumo-kpi"><b>${moderacoes}</b><span>Como moderador</span></div>
-      <div class="resumo-kpi"><b>${realizadas}</b><span>Sessões realizadas</span></div>
+      <div class="resumo-kpi"><b>${realizadas}</b><span>Realizadas</span></div>
+      <div class="resumo-kpi"><b>${dominios.length}</b><span>Domínios cobertos</span></div>
     </div>
-    ${porTipo.length ? `<p style="font-size:8.6pt;margin:0 0 8px"><b>Distribuição por tipo:</b> ${porTipo.map(([t, n]) => `${esc(TIPOS[t].curto)} (${n})`).join(' · ')}</p>` : ''}
+    ${porTipo.length ? `<p style="font-size:8.4pt;margin:0 0 6px"><b>Distribuição por tipo:</b> ${porTipo.map(([t, n]) => `${esc(TIPOS[t].curto)} (${n})`).join(' · ')}</p>` : ''}
+    ${dominios.length ? `<p style="font-size:8.4pt;margin:0 0 8px"><b>Domínios temáticos abordados:</b> ${dominios.map((d) => `${esc(d.tag)} (${d.count})`).join(' · ')}</p>` : ''}
     ${todas.length ? `<table><thead><tr><th>Data</th><th>Hora</th><th>Tipo</th><th>Tema</th><th>Papel</th><th>Estado</th></tr></thead><tbody>${linhas}</tbody></table>` : '<p class="v">Sem participações registadas para este período.</p>'}
     <div class="resumo-declaracao">
-      <p>Este resumo lista as participações formativas e científicas registadas no programa oficial da Área C do Serviço de Medicina Interna (ULS Santa Maria), podendo ser utilizado para instrução curricular ou avaliação de internato. <b>Não contém dados clínicos de doentes.</b></p>
-      <div class="resumo-assinatura"><span>Coordenação da Área C / Serviço de Medicina Interna</span><span>Emitido em ${esc(hojeTxt)}</span></div>
+      <p>Este portefólio lista as participações formativas e científicas registadas no programa oficial da Área C do Serviço de Medicina Interna (ULS Santa Maria), podendo ser utilizado para instrução curricular ou avaliação de internato. <b>Não contém dados clínicos de doentes.</b></p>
+      <div class="resumo-assinatura"><span>Orientador de Formação</span><span>Coordenação da Área C / SMI · ${esc(hojeTxt)}</span></div>
     </div></div>`;
 }
 
@@ -191,11 +198,13 @@ export function construirCartazEvento(e) {
     <div class="cartaz-data">${esc(fmtDiaMes(e.data))}</div>
     <p class="cartaz-hora">${esc(fmtLonga(e.data))} · ${esc(e.inicio)}–${esc(e.fim)}</p>
     <h1 class="cartaz-titulo">${esc(e.titulo || (e.tipo === 'visita' ? 'Visita Clínica' : 'Tema por definir'))}</h1>
+    ${e.objectivos ? `<p class="cartaz-meta" style="font-style:italic;max-width:140mm;margin:0 auto 10px">${esc(e.objectivos)}</p>` : ''}
     ${oradoresTexto(e) ? `<p class="cartaz-meta"><b>Orador(es):</b> ${esc(oradoresTexto(e))}</p>` : ''}
     ${e.moderador ? `<p class="cartaz-meta"><b>Moderação:</b> ${esc(e.moderador)}</p>` : ''}
     ${e.patrocinador ? `<p class="cartaz-meta"><b>Patrocínio:</b> ${esc(e.patrocinador)}</p>` : ''}
     ${e.local ? `<p class="cartaz-meta"><b>Local:</b> ${esc(e.local)}</p>` : ''}
     ${e.ligacao && urlSegura(e.ligacao) ? `<p class="cartaz-meta"><b>Ligação:</b> ${esc(e.ligacao)}</p>` : ''}
+    ${e.feedbackUrl && urlSegura(e.feedbackUrl) ? `<p class="cartaz-meta" style="font-size:9.5pt;color:#444"><b>Avaliação anónima:</b> ${esc(e.feedbackUrl)}</p>` : ''}
     ${qr ? `<div class="cartaz-qr">${qr}<span>Leia o código QR para ver os detalhes e adicionar ao calendário</span></div>` : ''}
   </section></div>`;
 }
@@ -209,18 +218,31 @@ export function gerarRelatorioAnualPdf(ano) {
   const visitas = ENFERMARIAS.map((en) => [en, doAno.filter((e) => e.tipo === 'visita' && e.enfermaria === en && e.estado === 'realizada').length]);
   const oradores = new Map();
   const tags = new Map();
+  const patrocinadores = new Map();
   for (const e of doAno.filter((x) => x.estado !== 'cancelada')) {
     for (const o of e.oradores || []) if (o?.nome) oradores.set(o.nome, (oradores.get(o.nome) || 0) + 1);
     for (const tg of e.tags || []) if (tg) tags.set(tg, (tags.get(tg) || 0) + 1);
+    if (e.tipo === 'externa') {
+      const pat = String(e.patrocinador || '').trim() || 'Por indicar';
+      const coi = normalizarCoi(e);
+      const feitos = COI_CAMPOS.filter(([k]) => coi[k]).length;
+      const cur = patrocinadores.get(pat) || { total: 0, coiOk: 0, itens: 0 };
+      cur.total++;
+      cur.itens += feitos;
+      if (feitos === COI_CAMPOS.length) cur.coiOk++;
+      patrocinadores.set(pat, cur);
+    }
   }
+  const cob = coberturaCurricular(doAno, ano);
   const topOradores = [...oradores].sort((a, b) => b[1] - a[1]).slice(0, 12);
   const topTags = [...tags].sort((a, b) => b[1] - a[1]).slice(0, 12);
+  const patLista = [...patrocinadores.entries()].sort((a, b) => b[1].total - a[1].total);
   const html = `<div class="imp-retrato">${htmlCabImpressao(`Relatório Anual de Actividades — ${ano}`, `Medicina Interna, Área C · ULS Santa Maria · Emitido em ${hojeTxt}`)}
     <div class="resumo-kpis">
       <div class="resumo-kpi"><b>${tot.total - tot.cancelada}</b><span>Previstas (activas)</span></div>
       <div class="resumo-kpi"><b>${tot.realizada}</b><span>Realizadas</span></div>
-      <div class="resumo-kpi"><b>${tot.cancelada + tot.adiada}</b><span>Canceladas / adiadas</span></div>
       <div class="resumo-kpi"><b>${tot.taxa === null ? '—' : tot.taxa + '%'}</b><span>Taxa de realização</span></div>
+      <div class="resumo-kpi"><b>${cob.pct}%</b><span>Cobertura curricular</span></div>
     </div>
     <h2>1. Resumo por tipo de actividade</h2>
     <table><thead><tr><th>Tipo</th><th class="num">Total</th><th class="num">Planeadas</th><th class="num">Realizadas</th><th class="num">Adiadas</th><th class="num">Canceladas</th><th class="num">Taxa</th></tr></thead><tbody>
@@ -246,12 +268,17 @@ export function gerarRelatorioAnualPdf(ano) {
         ${topOradores.length ? `<table><thead><tr><th>Nome</th><th class="num">Sessões</th></tr></thead><tbody>${topOradores.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="num">${v}</td></tr>`).join('')}</tbody></table>` : '<p class="v">Sem registos de oradores.</p>'}
       </div>
       <div>
-        <h2>5. Cobertura temática</h2>
+        <h2>5. Cobertura curricular (${cob.pct}%)</h2>
         ${topTags.length ? `<table><thead><tr><th>Área temática</th><th class="num">Sessões</th></tr></thead><tbody>${topTags.map(([n, v]) => `<tr><td>${esc(n)}</td><td class="num">${v}</td></tr>`).join('')}</tbody></table>` : '<p class="v">Sem áreas temáticas atribuídas.</p>'}
+        ${cob.lacunas.length ? `<p style="font-size:7.6pt;color:#555;margin:4px 0 0"><b>Domínios sem sessões:</b> ${esc(cob.lacunas.join(', '))}</p>` : ''}
       </div>
     </div>
+    <h2>6. Transparência de patrocínios e conflitos de interesse (COI)</h2>
+    ${patLista.length ? `<table><thead><tr><th>Patrocinador</th><th class="num">Sessões externas</th><th class="num">Checklist COI completa</th><th class="num">Itens verificados</th></tr></thead><tbody>
+      ${patLista.map(([p, st]) => `<tr><td>${esc(p)}</td><td class="num">${st.total}</td><td class="num">${st.coiOk}/${st.total}</td><td class="num">${st.itens}/${st.total * COI_CAMPOS.length}</td></tr>`).join('')}
+    </tbody></table>` : '<p class="v">Sem sessões externas registadas neste ano.</p>'}
     <div class="cal-imp-pagina" style="break-before:page;page-break-before:always">
-      <h2>6. Registo cronológico completo (${doAno.length} actividades)</h2>
+      <h2>7. Registo cronológico completo (${doAno.length} actividades)</h2>
       <table><thead><tr><th>Data</th><th>Hora</th><th>Tipo</th><th>Tema</th><th>Orador(es)</th><th>Sector/Área</th><th>Estado</th></tr></thead><tbody>
         ${doAno.map((e) => `<tr class="${e.estado === 'cancelada' ? 'canc' : ''}" style="--c:${cor(e)}">
           <td class="d">${esc(fmtDiaMes(e.data))}</td>

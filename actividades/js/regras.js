@@ -82,12 +82,117 @@ export const TAGS_TEMATICAS = [
   'Qualidade / Gestão',
 ];
 
+export const DOMINIOS_CURRICULARES = [
+  'Cardiologia',
+  'Infecciologia',
+  'Pneumologia',
+  'Nefrologia',
+  'Gastrenterologia',
+  'Neurologia',
+  'Endocrinologia',
+  'Autoimunidade',
+  'Hematologia',
+  'Oncologia',
+  'Cuidados Paliativos',
+  'Geriatria',
+  'Urgência / Crítico',
+];
+
+export const COI_CAMPOS = [
+  ['declaracaoRecebida', 'Declaração de conflitos recebida'],
+  ['diapositivosRevistos', 'Diapositivos revistos pela coordenação'],
+  ['neutralidadeVerificada', 'Neutralidade científica verificada'],
+];
+
+export function normalizarCoi(e) {
+  return {
+    declaracaoRecebida: Boolean(e?.coiChecklist?.declaracaoRecebida ?? e?.declaracaoConflitos),
+    diapositivosRevistos: Boolean(e?.coiChecklist?.diapositivosRevistos),
+    neutralidadeVerificada: Boolean(e?.coiChecklist?.neutralidadeVerificada),
+  };
+}
+
+export function coberturaCurricular(eventos, ano = null) {
+  const contagem = new Map(DOMINIOS_CURRICULARES.map((d) => [d, 0]));
+  for (const e of eventos || []) {
+    if (!e || e.estado === 'cancelada') continue;
+    if (ano && !String(e.data || '').startsWith(`${ano}-`)) continue;
+    for (const tg of e.tags || []) {
+      if (contagem.has(tg)) contagem.set(tg, contagem.get(tg) + 1);
+    }
+  }
+  const cobertos = [...contagem.entries()].filter(([, n]) => n > 0).map(([tag, count]) => ({ tag, count })).sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'pt-PT'));
+  const lacunas = [...contagem.entries()].filter(([, n]) => n === 0).map(([tag]) => tag);
+  const pct = DOMINIOS_CURRICULARES.length ? Math.round((100 * cobertos.length) / DOMINIOS_CURRICULARES.length) : 0;
+  return { cobertos, lacunas, pct };
+}
+
 export const slugSector = (s) =>
   String(s || '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-zA-Z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
+
+export const slugMembro = (nome) => {
+  const base = slugSector(normalizarNome(nome)).toLowerCase();
+  return base ? `m-${base}` : `m-${Date.now().toString(36)}`;
+};
+
+export function formatarUrlReferencia(ref) {
+  const u = String(ref?.url || '').trim();
+  if (u && urlSegura(u)) return u;
+  const raw = String(ref?.doi || '').trim();
+  if (!raw) return '';
+  const doiLimpo = raw.replace(/^https?:\/\/(?:dx\.)?doi\.org\//i, '').replace(/^doi\s*:\s*/i, '');
+  if (/^10\.\d{4,9}\/\S+$/i.test(doiLimpo)) return `https://doi.org/${doiLimpo}`;
+  const pmid = raw.match(/^(?:pmid\s*:?\s*)?(\d{5,9})$/i);
+  if (pmid) return `https://pubmed.ncbi.nlm.nih.gov/${pmid[1]}/`;
+  return '';
+}
+
+// --- Alerta preventivo anti-dados de doentes (zero-PII guardrail) -----------
+const PADROES_DADOS_DOENTES = [
+  ['Número de SNS / utente', /\b(?:sns|n\.?º?\s*utente|utente)\s*[:#-]?\s*\d{9}\b/i],
+  ['Número de processo / episódio', /\b(?:proc(?:esso)?|nhc|epis[oó]dio|nid)\s*[:#.-]?\s*\d{5,}\b/i],
+  ['NIF / CC / BI', /\b(?:nif|cc|b\.?i\.?)\s*[:#-]?\s*\d{8,9}\b/i],
+  ['Data de nascimento explícita', /\b(?:nasc(?:id[oa]|imento)?|d\.?n\.?)\s*[:.-]?\s*\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\b/i],
+  ['Contacto telefónico móvel', /\b(?:\+351\s*)?9[1236]\d[\s-]?\d{3}[\s-]?\d{3}\b/],
+  ['Iniciais associadas a doente', /\b(?:doente|sr\.?a?)\s+[A-ZÁÉÍÓÚÀÂÃÊÔÕÇ]\.\s*[A-ZÁÉÍÓÚÀÂÃÊÔÕÇ]\./],
+];
+
+export function verificarDadosDoentes(alvo) {
+  const textos = typeof alvo === 'string'
+    ? [alvo]
+    : alvo && typeof alvo === 'object'
+      ? [
+          alvo.titulo,
+          alvo.resumo,
+          alvo.objectivos,
+          ...(Array.isArray(alvo.mensagensChave) ? alvo.mensagensChave : []),
+          alvo.notas,
+          ...(Array.isArray(alvo.anexos) ? alvo.anexos.map((a) => a?.nome) : []),
+          ...(Array.isArray(alvo.referencias) ? alvo.referencias.map((r) => r?.titulo) : []),
+        ]
+      : [];
+  const achados = [];
+  const vistos = new Set();
+  for (const t of textos) {
+    const s = String(t || '');
+    if (!s) continue;
+    for (const [motivo, re] of PADROES_DADOS_DOENTES) {
+      const m = s.match(re);
+      if (m) {
+        const chave = `${motivo}|${m[0]}`;
+        if (!vistos.has(chave)) {
+          vistos.add(chave);
+          achados.push({ motivo, trecho: m[0] });
+        }
+      }
+    }
+  }
+  return achados;
+}
 
 // --- Datas -----------------------------------------------------------------
 
@@ -483,6 +588,21 @@ export function validarDados(dados) {
     if (e.anexos !== undefined && !Array.isArray(e.anexos)) erros.push(`${ref}: lista de anexos inválida`);
     if (e.tags !== undefined && (!Array.isArray(e.tags) || e.tags.some((t) => typeof t !== 'string'))) erros.push(`${ref}: lista de áreas temáticas (tags) inválida`);
     if (e.resumo !== undefined && typeof e.resumo !== 'string') erros.push(`${ref}: resumo inválido`);
+    if (e.objectivos !== undefined && typeof e.objectivos !== 'string') erros.push(`${ref}: objectivos inválidos`);
+    if (e.mensagensChave !== undefined && (!Array.isArray(e.mensagensChave) || e.mensagensChave.some((x) => typeof x !== 'string'))) erros.push(`${ref}: mensagens-chave inválidas`);
+    if (e.referencias !== undefined) {
+      if (!Array.isArray(e.referencias)) erros.push(`${ref}: lista de referências inválida`);
+      else {
+        for (const rf of e.referencias) {
+          if (!rf || typeof rf !== 'object') erros.push(`${ref}: referência inválida`);
+          else if (rf.url && !urlSegura(rf.url)) erros.push(`${ref}: referência com endereço não permitido`);
+        }
+      }
+    }
+    if (e.coiChecklist !== undefined && (!e.coiChecklist || typeof e.coiChecklist !== 'object' || Array.isArray(e.coiChecklist))) {
+      erros.push(`${ref}: checklist COI inválida`);
+    }
+    if (e.feedbackUrl && !urlSegura(e.feedbackUrl)) erros.push(`${ref}: ligação de feedback não permitida (só http, https ou mailto)`);
     if (e.ligacao && !urlSegura(e.ligacao)) erros.push(`${ref}: ligação não permitida (só http, https ou mailto)`);
     for (const a of Array.isArray(e.anexos) ? e.anexos : []) {
       if (!a || !urlSegura(a.url)) erros.push(`${ref}: anexo com endereço não permitido`);
@@ -491,10 +611,16 @@ export function validarDados(dados) {
   if (dados.equipa !== undefined) {
     if (!Array.isArray(dados.equipa)) erros.push('Directório de equipa inválido.');
     else {
+      const mIds = new Set();
       for (const m of dados.equipa) {
         if (!m || typeof m !== 'object' || !String(m.nome || '').trim()) erros.push('Directório de equipa: membro sem nome.');
         else if (m.grau !== undefined && typeof m.grau !== 'string') erros.push(`Directório de equipa (${m.nome}): grau inválido.`);
         else if (m.setor !== undefined && typeof m.setor !== 'string') erros.push(`Directório de equipa (${m.nome}): sector inválido.`);
+        else if (m.id !== undefined) {
+          if (typeof m.id !== 'string' || !m.id.trim()) erros.push(`Directório de equipa (${m.nome}): id inválido.`);
+          else if (mIds.has(m.id)) erros.push(`Directório de equipa: id repetido "${m.id}".`);
+          else mIds.add(m.id);
+        }
       }
     }
   }
@@ -508,6 +634,18 @@ export function validarDados(dados) {
             erros.push('Configuração: período de pausa com data inválida.');
           } else if (p.fim < p.inicio) {
             erros.push(`Configuração: pausa "${p.nome || ''}" tem fim anterior ao início.`);
+          }
+        }
+      }
+    }
+    if (cfg.bloqueios !== undefined) {
+      if (!Array.isArray(cfg.bloqueios)) erros.push('Configuração: lista de bloqueios/congressos inválida.');
+      else {
+        for (const bl of cfg.bloqueios) {
+          if (!bl || typeof bl !== 'object' || !dataIsoValida(bl.inicio) || !dataIsoValida(bl.fim)) {
+            erros.push('Configuração: bloqueio/congresso com data inválida.');
+          } else if (bl.fim < bl.inicio) {
+            erros.push(`Configuração: bloqueio "${bl.nome || ''}" tem fim anterior ao início.`);
           }
         }
       }
@@ -573,10 +711,10 @@ export function fundirDados(base, meu, deles) {
   }
   let equipa = deles.equipa;
   if (!igual(base.equipa, meu.equipa)) {
-    const porNome = (arr) => new Map((arr || []).map((m) => [normalizarNome(m.nome), m]));
-    const eb = porNome(base.equipa);
-    const em = porNome(meu.equipa);
-    const ed = porNome(deles.equipa);
+    const porChave = (arr) => new Map((arr || []).map((m) => [m.id || normalizarNome(m.nome), m]));
+    const eb = porChave(base.equipa);
+    const em = porChave(meu.equipa);
+    const ed = porChave(deles.equipa);
     for (const k of new Set([...eb.keys(), ...em.keys()])) {
       const mb = eb.get(k);
       const mm = em.get(k);
@@ -638,6 +776,9 @@ export function textoPesquisavelEvento(e) {
     r?.bruto,
     ...(e.tags || []),
     e.resumo,
+    e.objectivos,
+    ...(e.mensagensChave || []),
+    ...(e.referencias || []).map((rf) => [rf?.titulo, rf?.doi].filter(Boolean).join(' ')),
     e.local,
     e.notas,
     e.data,
@@ -658,31 +799,42 @@ export function correspondePesquisa(e, q) {
 }
 
 // Reúne todas as sessões não canceladas em que um participante esteve como orador ou moderador.
-export function sessoesDoParticipante(eventos, nome, ano = null) {
-  const alvo = String(nome || '').trim().toLocaleLowerCase('pt-PT');
+// Suporta correspondência por id estável de equipa (membroId / moderadorId) ou por nome normalizado.
+export function sessoesDoParticipante(eventos, nome, ano = null, equipa = []) {
+  const alvoNorm = normalizarNome(nome);
+  const membro = (equipa || []).find((m) => m.id === nome || normalizarNome(m.nome) === alvoNorm);
+  const alvoId = membro?.id || '';
+  const nomeFinalNorm = membro ? normalizarNome(membro.nome) : alvoNorm;
+  const mesmoParticipante = (nomeEv, idEv) => {
+    if (alvoId && idEv && idEv === alvoId) return true;
+    return !!nomeFinalNorm && normalizarNome(nomeEv) === nomeFinalNorm;
+  };
   const todas = [];
+  const domSet = new Map();
   let apresentacoes = 0;
   let moderacoes = 0;
-  let grau = '';
+  let grau = membro?.grau || '';
   for (const e of (eventos || []).slice().sort(ordenar)) {
     if (e.estado === 'cancelada') continue;
     if (ano && !e.data.startsWith(`${ano}-`)) continue;
-    const orador = (e.oradores || []).find((o) => String(o?.nome || '').trim().toLocaleLowerCase('pt-PT') === alvo);
-    const mod = String(e.moderador || '').trim().toLocaleLowerCase('pt-PT') === alvo;
+    const orador = (e.oradores || []).find((o) => mesmoParticipante(o?.nome, o?.membroId));
+    const mod = mesmoParticipante(e.moderador, e.moderadorId);
     if (!orador && !mod) continue;
     const papeis = [];
     if (orador) {
       papeis.push('Orador');
       apresentacoes++;
-      if (orador.grau) grau = orador.grau;
+      if (!grau && orador.grau) grau = orador.grau;
     }
     if (mod) {
       papeis.push('Moderador');
       moderacoes++;
     }
+    for (const tg of e.tags || []) if (tg) domSet.set(tg, (domSet.get(tg) || 0) + 1);
     todas.push({ evento: e, papeis });
   }
-  return { todas, apresentacoes, moderacoes, grau };
+  const dominios = [...domSet.entries()].sort((a, b) => b[1] - a[1]).map(([tag, count]) => ({ tag, count }));
+  return { todas, apresentacoes, moderacoes, grau, membro: membro || null, dominios };
 }
 
 // --- Prontidão de preparação de uma sessão ----------------------------------
@@ -700,8 +852,13 @@ export function prontidaoEvento(e) {
     if (r) checks.push([r.rotulo, !!r.bruto]);
     checks.push(['Local ou ligação', !!(String(e.local || '').trim() || String(e.ligacao || '').trim())]);
     if (e.tipo === 'externa') {
+      const coi = normalizarCoi(e);
       checks.push(['Patrocinador', !!String(e.patrocinador || '').trim()]);
-      checks.push(['Conflitos de interesse', !!e.declaracaoConflitos]);
+      checks.push(['Declaração de conflitos', coi.declaracaoRecebida]);
+      if (e.coiChecklist) {
+        checks.push(['Diapositivos revistos', coi.diapositivosRevistos]);
+        checks.push(['Neutralidade verificada', coi.neutralidadeVerificada]);
+      }
     }
   }
   const feitos = checks.filter(([, ok]) => ok).length;
@@ -710,35 +867,155 @@ export function prontidaoEvento(e) {
   return { feitos, total, pct: total ? Math.round((100 * feitos) / total) : 0, emFalta };
 }
 
-// --- Rotação equilibrada de sectores (Sessão Clínica) -----------------------
-export function distribuirRotacao(eventos, ano, ordem = ['1-D', '2-A', '2-C', 'UCIMI'], aPartirDe = '') {
+// --- Bloqueios / congressos e rotação inteligente 2.0 -----------------------
+export function bloqueiosNaData(bloqueios, dataIso, { setor = '', area = '', nomes = [] } = {}) {
+  const nomesNorm = (nomes || []).map((n) => normalizarNome(n)).filter(Boolean);
+  return (bloqueios || []).filter((b) => {
+    if (!b || dataIso < b.inicio || dataIso > b.fim) return false;
+    if (!b.ambito || b.ambito === 'todos') return true;
+    if (b.ambito === 'sector') {
+      const alvo = String(b.alvo || '').trim();
+      return alvo && (alvo === setor || alvo === area);
+    }
+    if (b.ambito === 'membro') {
+      const alvoNorm = normalizarNome(b.alvo);
+      return !!alvoNorm && nomesNorm.includes(alvoNorm);
+    }
+    return false;
+  });
+}
+
+export function distribuirRotacao(eventos, ano, ordem = ['1-D', '2-A', '2-C', 'UCIMI'], aPartirDe = '', opcoes = {}) {
+  const tipo = opcoes?.tipo === 'mensal' ? 'mensal' : 'clinica';
+  const campo = tipo === 'mensal' ? 'areaResponsavel' : 'setorResponsavel';
+  const campoOutro = tipo === 'mensal' ? 'areaOutra' : 'setorOutro';
+  const pesos = opcoes?.pesos || {};
+  const bloqueios = Array.isArray(opcoes?.bloqueios) ? opcoes.bloqueios : [];
   const carga = new Map(ordem.map((s) => [s, 0]));
   const anoStr = String(ano);
   for (const e of eventos) {
-    if (e.tipo === 'clinica' && e.estado !== 'cancelada' && e.data.startsWith(`${anoStr}-`) && carga.has(e.setorResponsavel)) {
-      carga.set(e.setorResponsavel, carga.get(e.setorResponsavel) + 1);
+    if (e.tipo === tipo && e.estado !== 'cancelada' && e.data.startsWith(`${anoStr}-`) && carga.has(e[campo])) {
+      carga.set(e[campo], carga.get(e[campo]) + 1);
     }
   }
   const atribuicoes = [];
   const lista = eventos.map((e) => {
-    if (e.tipo !== 'clinica' || e.estado === 'cancelada' || !e.data.startsWith(`${anoStr}-`)) return e;
+    if (e.tipo !== tipo || e.estado === 'cancelada' || !e.data.startsWith(`${anoStr}-`)) return e;
     if (aPartirDe && e.data < aPartirDe) return e;
-    if (e.setorResponsavel) return e;
-    // Escolhe o sector com menor carga; desempata pela ordem configurada.
-    let escolhido = ordem[0];
-    let menor = carga.get(escolhido) ?? 0;
-    for (const s of ordem) {
-      const c = carga.get(s) ?? 0;
-      if (c < menor) {
-        menor = c;
+    if (e[campo]) return e;
+    const disponiveis = ordem.filter((s) => !bloqueiosNaData(bloqueios, e.data, tipo === 'mensal' ? { area: s } : { setor: s }).length);
+    const candidatos = disponiveis.length ? disponiveis : ordem;
+    // Escolhe o candidato com menor rácio carga/peso; desempata pela ordem configurada.
+    let escolhido = candidatos[0];
+    let menorRacio = (carga.get(escolhido) ?? 0) / Math.max(0.25, Number(pesos[escolhido]) || 1);
+    for (const s of candidatos) {
+      const r = (carga.get(s) ?? 0) / Math.max(0.25, Number(pesos[s]) || 1);
+      if (r < menorRacio - 1e-9) {
+        menorRacio = r;
         escolhido = s;
       }
     }
-    carga.set(escolhido, menor + 1);
-    atribuicoes.push({ id: e.id, data: e.data, setor: escolhido });
-    return { ...e, setorResponsavel: escolhido, setorOutro: '' };
+    carga.set(escolhido, (carga.get(escolhido) ?? 0) + 1);
+    atribuicoes.push({ id: e.id, data: e.data, setor: escolhido, tipo, bloqueioIgnorado: !disponiveis.length });
+    return { ...e, [campo]: escolhido, [campoOutro]: '' };
   });
   return { eventos: lista.sort(ordenar), atribuicoes };
+}
+
+// --- Esquema v2: migração automática e particionamento por ano --------------
+export function migrarParaV2(dados) {
+  const clone = structuredClone(dados || {});
+  clone.versao = 2;
+  if (!clone.configuracao || typeof clone.configuracao !== 'object' || Array.isArray(clone.configuracao)) {
+    clone.configuracao = {};
+  }
+  const cfg = clone.configuracao;
+  if (!Array.isArray(cfg.bloqueios)) cfg.bloqueios = [];
+  if (!cfg.rotacao || typeof cfg.rotacao !== 'object') cfg.rotacao = {};
+  if (!Array.isArray(cfg.rotacao.ordem) || !cfg.rotacao.ordem.length) cfg.rotacao.ordem = ['1-D', '2-A', '2-C', 'UCIMI'];
+  if (!cfg.rotacao.pesos || typeof cfg.rotacao.pesos !== 'object') cfg.rotacao.pesos = { '1-D': 1, '2-A': 1, '2-C': 1, UCIMI: 1 };
+  if (!Array.isArray(cfg.rotacao.ordemMensal) || !cfg.rotacao.ordemMensal.length) cfg.rotacao.ordemMensal = ['Área A', 'Área B', 'Área C', 'Área D'];
+  if (!cfg.rotacao.pesosMensal || typeof cfg.rotacao.pesosMensal !== 'object') cfg.rotacao.pesosMensal = { 'Área A': 1, 'Área B': 1, 'Área C': 1, 'Área D': 1 };
+
+  const idsUsados = new Set();
+  const equipaNorm = Array.isArray(clone.equipa) ? clone.equipa : [];
+  clone.equipa = equipaNorm.map((m) => {
+    let id = typeof m.id === 'string' && m.id.trim() ? m.id.trim() : slugMembro(m.nome);
+    if (idsUsados.has(id)) {
+      let n = 2;
+      while (idsUsados.has(`${id}-${n}`)) n++;
+      id = `${id}-${n}`;
+    }
+    idsUsados.add(id);
+    return {
+      ...m,
+      id,
+      activo: m.activo !== false,
+    };
+  }).sort((a, b) => String(a.nome).localeCompare(String(b.nome), 'pt-PT'));
+
+  const porNome = new Map(clone.equipa.map((m) => [normalizarNome(m.nome), m]));
+  clone.eventos = (Array.isArray(clone.eventos) ? clone.eventos : []).map((ev) => {
+    const e = { ...ev };
+    if (Array.isArray(e.oradores)) {
+      e.oradores = e.oradores.map((o) => {
+        if (!o || typeof o !== 'object') return o;
+        const match = porNome.get(normalizarNome(o.nome));
+        const membroId = o.membroId || match?.id || '';
+        return membroId ? { ...o, membroId } : { ...o };
+      });
+    }
+    if (e.moderador && !e.moderadorId) {
+      const match = porNome.get(normalizarNome(e.moderador));
+      if (match?.id) e.moderadorId = match.id;
+    }
+    if (e.tipo === 'externa') {
+      const coi = normalizarCoi(e);
+      e.coiChecklist = coi;
+      e.declaracaoConflitos = coi.declaracaoRecebida;
+    }
+    return e;
+  }).sort(ordenar);
+  return clone;
+}
+
+export function particionarDadosV2(dados) {
+  const v2 = migrarParaV2(dados);
+  const actualizado = v2.actualizado || new Date().toISOString();
+  v2.actualizado = actualizado;
+  const anosMap = new Map();
+  for (const e of v2.eventos) {
+    const a = String(e.data || '').slice(0, 4);
+    if (!/^\d{4}$/.test(a)) continue;
+    if (!anosMap.has(a)) anosMap.set(a, []);
+    anosMap.get(a).push(e);
+  }
+  const anosOrdenados = [...anosMap.keys()].sort();
+  const anosFicheiros = Object.fromEntries(anosOrdenados.map((a) => [a, `anos/${a}.json`]));
+  const anosObjs = new Map(anosOrdenados.map((a) => [a, { versao: 2, ano: Number(a), eventos: anosMap.get(a) }]));
+  return {
+    index: {
+      versao: 2,
+      actualizado,
+      anos: anosOrdenados.map(Number),
+      ficheiros: { config: 'config.json', equipa: 'equipa.json', anos: anosFicheiros },
+    },
+    config: { versao: 2, actualizado, configuracao: v2.configuracao },
+    equipa: { versao: 2, actualizado, equipa: v2.equipa },
+    anos: anosObjs,
+    combinado: v2,
+  };
+}
+
+export function reunirDadosV2({ index, config, equipa, anosLista = [] }) {
+  const eventos = anosLista.flatMap((a) => (Array.isArray(a?.eventos) ? a.eventos : [])).sort(ordenar);
+  return migrarParaV2({
+    versao: 2,
+    actualizado: index?.actualizado || config?.actualizado || new Date().toISOString(),
+    configuracao: config?.configuracao || {},
+    equipa: Array.isArray(equipa?.equipa) ? equipa.equipa : [],
+    eventos,
+  });
 }
 
 // --- Normalização e deduplicação de nomes -----------------------------------
@@ -833,6 +1110,7 @@ const ROTULOS_CAMPOS_DIFF = {
   ligacao: 'Ligação',
   patrocinador: 'Patrocinador',
   declaracaoConflitos: 'Conflitos de interesse',
+  coiChecklist: 'Checklist COI',
   setorResponsavel: 'Sector responsável',
   setorOutro: 'Outro sector',
   areaResponsavel: 'Área responsável',
@@ -840,7 +1118,11 @@ const ROTULOS_CAMPOS_DIFF = {
   enfermaria: 'Enfermaria',
   responsavel: 'Médico responsável',
   tags: 'Áreas temáticas',
+  objectivos: 'Objectivos',
+  mensagensChave: 'Mensagens-chave',
   resumo: 'Pontos-chave',
+  referencias: 'Referências',
+  feedbackUrl: 'Ligação de feedback',
   notas: 'Notas',
   anexos: 'Anexos',
 };
@@ -849,6 +1131,12 @@ function valorCampoDiff(campo, val) {
   if (val === undefined || val === null || val === '') return '';
   if (campo === 'estado') return ESTADOS[val] || String(val);
   if (campo === 'declaracaoConflitos') return val ? 'Sim' : 'Não';
+  if (campo === 'coiChecklist') {
+    const n = COI_CAMPOS.filter(([k]) => val?.[k]).length;
+    return `${n}/${COI_CAMPOS.length}`;
+  }
+  if (campo === 'mensagensChave') return (Array.isArray(val) ? val : []).filter(Boolean).join(' · ');
+  if (campo === 'referencias') return (Array.isArray(val) ? val : []).map((r) => r?.titulo || r?.doi || r?.url || '').filter(Boolean).join(', ');
   if (campo === 'oradores') return (Array.isArray(val) ? val : []).map((o) => (o?.grau ? `${o.nome} (${o.grau})` : o?.nome || '')).filter(Boolean).join(', ');
   if (campo === 'tags') return (Array.isArray(val) ? val : []).join(', ');
   if (campo === 'anexos') return (Array.isArray(val) ? val : []).map((a) => a?.nome || a?.url || '').filter(Boolean).join(', ');

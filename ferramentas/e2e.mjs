@@ -150,6 +150,7 @@ try {
   await page.goto(`${baseUrl}#definicoes`, { waitUntil: 'networkidle' });
   await page.locator('label.opcao:has(input[name="def-tema"][value="intermedio"])').click();
   await page.goto(`${baseUrl}#calendario`, { waitUntil: 'networkidle' });
+  await page.locator('button[data-modo="mes"]').click();
   await page.waitForSelector('.mes');
   const corChip = await page.evaluate(() => getComputedStyle(document.querySelector('main > .barra label.chip')).color);
   assert.equal(corChip, 'rgb(27, 36, 48)', 'Chips de filtro no tema Intermédio devem ter texto escuro sobre fundo branco');

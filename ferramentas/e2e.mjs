@@ -75,11 +75,21 @@ try {
   await page.locator('#btn-tema').click(); // intermedio -> escuro
   await page.locator('#btn-tema').click(); // escuro -> auto
 
-  // Definições em abas (sem Geral)
+  // Definições em abas (sem Geral) + esquema de cores no tema Intermédio
   await page.goto(`${baseUrl}#definicoes`, { waitUntil: 'networkidle' });
   const subAbas = await page.locator('.subsep a').allTextContents();
   assert.deepEqual(subAbas.map((t) => t.trim()), ['Aparência', 'O meu sector', 'Calendários (.ics)', 'Dados e ferramentas']);
   assert.ok(!subAbas.some((t) => /geral/i.test(t)), 'Não deve existir aba Geral');
+  await page.locator('label.opcao:has(input[name="def-tema"][value="intermedio"])').click();
+  await page.locator('label.opcao:has(input[name="def-esquema"][value="petroleo"])').click();
+  const coresIntermedio = await page.evaluate(() => ({
+    topoVar: getComputedStyle(document.documentElement).getPropertyValue('--topo').trim(),
+    topoBg: getComputedStyle(document.querySelector('.topo')).backgroundColor,
+  }));
+  assert.equal(coresIntermedio.topoVar, '#0b5560', 'Variável --topo no tema Intermédio deve seguir o esquema Petróleo');
+  assert.equal(coresIntermedio.topoBg, 'rgb(11, 85, 96)', 'Banner superior no tema Intermédio deve seguir o esquema Petróleo');
+  await page.locator('label.opcao:has(input[name="def-esquema"][value="azul"])').click();
+  await page.locator('label.opcao:has(input[name="def-tema"][value="auto"])').click();
   await page.screenshot({ path: join(outDir, 'desktop-definicoes.png') });
 
   // Acerca e Manual (?)

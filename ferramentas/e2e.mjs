@@ -122,7 +122,7 @@ try {
   await page.locator('tbody tr.clicavel').first().click();
   await page.waitForSelector('#dialogo[open]');
   await page.mouse.click(10, 10);
-  await page.waitForSelector('#dialogo:not([open])');
+  await page.waitForSelector('#dialogo:not([open])', { state: 'attached' });
 
   // Pesquisa global insensível a acentos
   await page.keyboard.press('/');

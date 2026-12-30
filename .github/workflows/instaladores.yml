@@ -24,8 +24,8 @@ jobs:
       versao: ${{ steps.versao.outputs.versao }}
       publicar: ${{ steps.versao.outputs.publicar }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: node ferramentas/validar.mjs
@@ -62,8 +62,8 @@ jobs:
       run:
         working-directory: aplicacao
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - uses: dtolnay/rust-toolchain@stable
@@ -109,7 +109,7 @@ jobs:
           mkdir -p ../saida
           find src-tauri/target -path '*/release/bundle/*' -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' -o -name '*.deb' \) ! -name 'linuxdeploy*' -exec cp {} ../saida/ \;
           ls -la ../saida
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: instaladores-${{ matrix.os }}
           if-no-files-found: error
@@ -120,11 +120,11 @@ jobs:
     if: needs.validar.outputs.publicar == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: ficheiros
           merge-multiple: true

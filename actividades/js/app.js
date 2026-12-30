@@ -13,7 +13,7 @@ import {
   BASE_PUBLICA, URL_PUBLICADOS, CHAVE_RASCUNHO, CHAVE_EDICAO, CHAVE_BASE, CHAVE_GITHUB,
   CHAVE_MEU_SECTOR, CHAVE_UPDATE_IGNORADA, CHAVE_HERO_COMPACTO, CHAVE_TEMA, CHAVE_ESQUEMA,
   CHAVE_FONTE, CHAVE_TOKEN_SESSAO, CHAVE_CACHE_PUBLICADOS, CHAVE_UNDO, CHAVE_ULTIMA_VERSAO_VISTA,
-  TIPOS_SESSAO, SEPARADORES,
+  TIPOS_SESSAO, SEPARADORES, DEF_SUBS,
   appState, vista, $, main, dialogo, hojeIso, esc, ligacaoSegura, fmtCurta, fmtLonga, nomeMes,
   anos, anoPorDefeito, feriadosMapa, limparCacheFeriados, haRascunho, guardar, desfazerUltima,
   actualizarFaixa, oradoresTexto, respTexto, estiloResp, cor, etiquetaEstado, etiquetaProntidao,
@@ -29,23 +29,21 @@ import {
 import { configGithub, publicarGithub, listarHistoricoGithub, carregarVersaoGithub } from './github.js';
 import {
   renderInicio, renderCalendario, renderTipo, renderArquivo, renderEstatisticas,
-  renderEdicao, renderDefinicoes, renderKiosk,
+  renderEdicao, renderDefinicoes, renderAcerca, renderKiosk,
 } from './views.js';
 
 // Versão da aplicação (SemVer; tem de coincidir com VERSAO em sw.js e manifestos Tauri).
-const VERSAO_APP = '2.0.0';
+const VERSAO_APP = '2.1.0';
 const DATA_VERSAO = '2026-12-30';
 
 const NOVIDADES_VERSAO = [
-  'Esquema v2 com dados particionados por ano (index.json, config.json, equipa.json e anos/YYYY.json) e IDs estáveis de equipa — migração automática v1→v2.',
-  'Alerta preventivo anti-dados de doentes antes de guardar e publicar (verifica números de SNS, processo, DN, telefone e iniciais).',
-  'Submissão de alterações como proposta via Pull Request directamente na aplicação (além da publicação directa em main).',
-  'Rotação inteligente 2.0 com pesos configuráveis, suporte a Sessão Mensal (Áreas A–D) e respeito automático a congressos/bloqueios.',
-  'Checklist COI de 3 itens nas Sessões Externas e tabela de transparência de patrocínios nas Estatísticas e no Relatório Anual (PDF).',
-  'Arquivo Científico v2 com Objectivos, Mensagens-chave (take-home) e referências clicáveis DOI / PubMed.',
-  'Portefólio de Internato (PDF) com domínios temáticos cobertos, ano de internato e painel de lacunas curriculares de Medicina Interna.',
-  'Ligações directas para Google Calendar e Outlook Web, feeds .ics por área temática e resumo semanal automático via GitHub Actions.',
-  'Actualização desktop mais inteligente (ligação directa ao instalador do seu sistema operativo) e testes E2E Playwright em CI.',
+  'Novo tema Intermédio: fundo escuro suave (adaptado ao esquema de cores) com cartões e caixas claros.',
+  'Selector rápido de tema com ícone directamente na barra superior, ao lado de «Modo Ecrã».',
+  'Acesso directo a «Acerca e Manual» através do ícone «?» bem visível ao lado das Definições, com ligação destacada para o Manual em PDF.',
+  'Definições reorganizadas em 4 abas (Aparência, O meu sector, Calendários .ics e Dados e ferramentas), eliminando a aba Geral.',
+  'Separador seleccionado destacado a negrito e em MAIÚSCULAS (incluindo sub-abas e navegação móvel).',
+  'Título da barra superior e ecrã de sala actualizados com «Área C» em primeiro lugar.',
+  'Créditos de desenvolvimento («Desenvolvido com o Claude Code e Google Antigravity») no rodapé e no «Acerca».',
 ];
 
 function mostrarNovidades() {
@@ -613,9 +611,10 @@ function acoesPaleta() {
     { rotulo: 'Ir para Arquivo Científico', sub: 'Pesquisar temas, resumos e anexos', acao: () => { location.hash = 'arquivo'; } },
     { rotulo: 'Ir para Estatísticas', sub: 'Gráficos, comparação anual e relatórios', acao: () => { location.hash = 'estatisticas'; } },
     { rotulo: 'Abrir Modo Ecrã / Sala', sub: 'Ecrã inteiro com QR para auditório', acao: () => { location.hash = 'kiosk'; } },
-    { rotulo: 'Ir para Definições', sub: 'Tema, cores, letra e o meu sector', acao: () => { location.hash = 'definicoes'; } },
+    { rotulo: 'Ir para Definições', sub: 'Aparência, o meu sector, calendários e ferramentas', acao: () => { location.hash = 'definicoes'; } },
+    { rotulo: 'Ir para Acerca e Manual', sub: 'Manual em PDF, novidades e informação técnica', acao: () => { location.hash = 'acerca'; } },
     { rotulo: 'Copiar resumo da semana (WhatsApp)', sub: 'Texto formatado com a agenda semanal', acao: async () => { const { inicio, fim } = inicioFimSemanaActual(); await copiarTexto(formatarResumoSemana(appState.dados.eventos, inicio, fim, BASE_PUBLICA), 'Resumo da semana copiado.'); } },
-    { rotulo: 'Alternar tema claro / escuro', sub: `Actual: ${modoEfectivo()}`, acao: () => { aparencia.tema = modoEfectivo() === 'escuro' ? 'claro' : 'escuro'; guardarOpcao(CHAVE_TEMA, aparencia.tema); aplicarAparencia(); avisar(`Tema ${aparencia.tema}.`); } },
+    { rotulo: 'Alternar tema (claro / intermédio / escuro)', sub: `Actual: ${TEMAS[aparencia.tema].nome}`, acao: () => { const ordem = ['claro', 'intermedio', 'escuro', 'auto']; aparencia.tema = ordem[(ordem.indexOf(aparencia.tema) + 1) % ordem.length]; guardarOpcao(CHAVE_TEMA, aparencia.tema); aplicarAparencia(); avisar(`Tema ${TEMAS[aparencia.tema].nome.toLowerCase()}.`); } },
     { rotulo: 'Exportar lista / calendário em PDF', sub: 'Escolher meses e tipos', acao: () => abrirPdf('') },
     { rotulo: `Ver novidades da versão ${VERSAO_APP}`, sub: 'Resumo das melhorias desta versão', acao: () => mostrarNovidades() },
     { rotulo: 'Atalhos de teclado', sub: 'Ver todos os atalhos (?)', acao: () => abrirAtalhos() },
@@ -773,7 +772,8 @@ function render() {
   else if (s === 'arquivo') renderArquivo();
   else if (s === 'estatisticas') renderEstatisticas();
   else if (s === 'edicao') renderEdicao();
-  else if (s === 'definicoes') renderDefinicoes(VERSAO_APP, DATA_VERSAO);
+  else if (s === 'definicoes') renderDefinicoes();
+  else if (s === 'acerca') renderAcerca(VERSAO_APP, DATA_VERSAO);
   else if (s === 'kiosk') {
     renderKiosk();
     activarWakeLock();
@@ -795,8 +795,13 @@ function irPara() {
     mostrarDetalhe(decodeURIComponent(sub));
     return;
   }
-  vista.sep = SEPARADORES.includes(h) ? h : 'inicio';
-  vista.sub = vista.sep === 'definicoes' && sub === 'acerca' ? 'acerca' : '';
+  if (h === 'definicoes' && sub === 'acerca') {
+    vista.sep = 'acerca';
+    vista.sub = '';
+  } else {
+    vista.sep = SEPARADORES.includes(h) ? h : 'inicio';
+    vista.sub = vista.sep === 'definicoes' ? (DEF_SUBS.includes(sub) ? sub : 'aparencia') : '';
+  }
   if (vista.sep === 'edicao' && !appState.edicao) vista.sep = 'inicio';
   vista.estado = vista.pesquisa = vista.tag = '';
   vista.resp.clear();
@@ -814,6 +819,15 @@ document.addEventListener('click', async (ev) => {
     return mostrarEdicaoRapida(d.edicaoRapida);
   }
   if ('abrirPesquisa' in d) return abrirPesquisa();
+  if ('ciclarTema' in d) {
+    const ordem = ['claro', 'intermedio', 'escuro', 'auto'];
+    aparencia.tema = ordem[(ordem.indexOf(aparencia.tema) + 1) % ordem.length];
+    guardarOpcao(CHAVE_TEMA, aparencia.tema);
+    aplicarAparencia();
+    if (vista.sep === 'definicoes' && vista.sub === 'aparencia') render();
+    avisar(aparencia.tema === 'auto' ? 'Tema automático (segue o sistema).' : `Tema ${TEMAS[aparencia.tema].nome.toLowerCase()}.`);
+    return;
+  }
   if ('verNovidades' in d) return mostrarNovidades();
   if ('atalhos' in d) return abrirAtalhos();
   if ('sairKiosk' in d) {
@@ -1660,7 +1674,7 @@ async function verificarDadosNovosPwa() {
 }
 
 // Arranque
-$('#rodape-copyright').textContent = `© ${DATA_VERSAO.slice(0, 4)} Luís Santos Pinheiro`;
+$('#rodape-copyright').textContent = `© ${DATA_VERSAO.slice(0, 4)} Luís Santos Pinheiro · Desenvolvido com o Claude Code e Google Antigravity`;
 $('#rodape-versao').textContent = `Versão ${VERSAO_APP}`;
 const _ligManual = $('#rodape-manual');
 if (_ligManual) _ligManual.href = urlManual();

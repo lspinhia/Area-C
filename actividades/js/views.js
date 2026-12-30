@@ -833,17 +833,21 @@ const grupoOpcoes = (titulo, nome, itens, actual) => `
     ${itens.map(([valor, html]) => `<label class="opcao"><input type="radio" name="${nome}" value="${esc(valor)}" ${valor === actual ? 'checked' : ''}>${html}</label>`).join('')}
   </div></fieldset>`;
 
-function htmlGeral() {
-  const d = (appState.publicados || appState.dados).actualizado;
-  const dadosEm = d ? `Dados publicados em ${new Intl.DateTimeFormat('pt-PT', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(d))}.` : 'Sem data de publicação nos dados.';
-  const links = window.__DADOS_EMBUTIDOS__ ? '' : `
-    <h4>Descarregar</h4>
-    <div class="ferramentas">
-      <a id="lig-autonomo" class="btn" href="Actividades-Formativas-e-Cientificas.html" download>HTML autónomo</a>
-      <a id="lig-zip" class="btn" href="Actividades-portatil.zip" download>ZIP portátil</a>
-      <a id="lig-windows" class="btn" href="Instalador-Windows.zip" download>Instalador para Windows</a>
-      <a id="lig-instaladores" class="btn" href="https://github.com/lspinhia/Area-C/releases/latest" target="_blank" rel="noopener">Instaladores (Windows, macOS, Linux)</a>
-    </div>`;
+function htmlDefAparencia() {
+  return `
+    <section class="cartao"><h3>Aparência</h3>
+      <p class="vazio" style="margin-top:0">As escolhas ficam guardadas neste dispositivo. O esquema de cores aplica-se aos modos claro, intermédio e escuro.</p>
+      ${grupoOpcoes('Tema', 'def-tema', Object.entries(TEMAS).map(([k, v]) => [k, `<b>${icone(v.ico, 15)} ${v.nome}</b><small>${v.desc}</small>`]), aparencia.tema)}
+      ${grupoOpcoes('Esquema de cores', 'def-esquema', Object.entries(ESQUEMAS).map(([k, v]) => [k, `<span class="amostra-cores" aria-hidden="true">${v.amostra.map((c) => `<i style="background:${c}"></i>`).join('')}</span><b>${v.nome}</b>`]), aparencia.esquema)}
+      ${grupoOpcoes('Tipo de letra', 'def-fonte', Object.entries(FONTES).map(([k, v]) => [k, `<span class="amostra-fonte" style="font-family:var(--f-${v.f})">Actividades</span><b>${v.nome}</b><small>${v.desc}${fonteInstalada(v.teste) ? '' : ' · não instalada neste dispositivo'}</small>`]), aparencia.fonte)}
+      <div class="ferramentas" style="margin-top:8px">
+        <button type="button" class="btn" data-toggle-hero>${icone(appState.heroCompacto ? 'eye' : 'eye-off', 14)}${appState.heroCompacto ? 'Mostrar banner no Início' : 'Minimizar banner no Início'}</button>
+        <button type="button" class="btn" data-atalhos>${icone('keyboard', 14)}Ver atalhos de teclado (?)</button>
+      </div>
+    </section>`;
+}
+
+function htmlDefSector() {
   const sectorIcsHtml = appState.meuSector
     ? `<div class="meu-sector-faixa" style="margin:10px 0 0">
          <span>Calendário dedicado (<b>${esc(appState.meuSector)}</b> + Sessões Externas e Mensais):<br><code style="font-size:.8rem">${esc(urlIcsSector(appState.meuSector))}</code></span>
@@ -854,37 +858,44 @@ function htmlGeral() {
        </div>`
     : '';
   return `
-    <section class="cartao"><h3>Aparência</h3>
-      <p class="vazio" style="margin-top:0">As escolhas ficam guardadas neste dispositivo. O esquema de cores aplica-se ao modo claro e ao escuro.</p>
-      ${grupoOpcoes('Tema', 'def-tema', Object.entries(TEMAS).map(([k, v]) => [k, `<b>${v.nome}</b><small>${v.desc}</small>`]), aparencia.tema)}
-      ${grupoOpcoes('Esquema de cores', 'def-esquema', Object.entries(ESQUEMAS).map(([k, v]) => [k, `<span class="amostra-cores" aria-hidden="true">${v.amostra.map((c) => `<i style="background:${c}"></i>`).join('')}</span><b>${v.nome}</b>`]), aparencia.esquema)}
-      ${grupoOpcoes('Tipo de letra', 'def-fonte', Object.entries(FONTES).map(([k, v]) => [k, `<span class="amostra-fonte" style="font-family:var(--f-${v.f})">Actividades</span><b>${v.nome}</b><small>${v.desc}${fonteInstalada(v.teste) ? '' : ' · não instalada neste dispositivo'}</small>`]), aparencia.fonte)}
-      <div class="ferramentas" style="margin-top:8px">
-        <button type="button" class="btn" data-toggle-hero>${icone(appState.heroCompacto ? 'eye' : 'eye-off', 14)}${appState.heroCompacto ? 'Mostrar banner no Início' : 'Minimizar banner no Início'}</button>
-        <button type="button" class="btn" data-atalhos>${icone('keyboard', 14)}Ver atalhos de teclado (?)</button>
-      </div>
-    </section>
-    <section class="cartao" style="margin-top:16px"><h3>O meu sector</h3>
+    <section class="cartao"><h3>O meu sector</h3>
       <p class="vazio" style="margin-top:0">Destaca as sessões do seu sector no calendário, mostra a próxima sessão no Início e disponibiliza um calendário .ics personalizado.</p>
       ${grupoOpcoes('Sector preferido', 'def-meu-sector', [['', '<b>Nenhum</b><small>Ver todos por igual</small>'], ...SETORES.filter((s) => s !== 'Outro').map((s) => [s, `<b>${esc(s)}</b>`])], appState.meuSector)}
       ${sectorIcsHtml}
-    </section>
-    <section class="cartao" style="margin-top:16px"><h3>Calendários .ics por sector e tema</h3>
+    </section>`;
+}
+
+function htmlDefCalendarios() {
+  const tagsUsadas = [...new Set(appState.dados.eventos.filter((e) => e.estado !== 'cancelada').flatMap((e) => e.tags || []))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
+  return `
+    <section class="cartao"><h3>Calendários .ics por sector e tema</h3>
       <p class="vazio" style="margin-top:0">Cada feed por sector inclui as sessões do sector seleccionado mais as Sessões Externas e Mensais do Serviço.</p>
       <div class="ferramentas">
         ${SETORES.filter((s) => s !== 'Outro').map((s) => `<button type="button" class="btn btn-mini" data-copiar="${esc(urlIcsSector(s))}">${icone('copy', 13)}${esc(s)}</button>`).join('')}
       </div>
-      ${(() => {
-        const tagsUsadas = [...new Set(appState.dados.eventos.filter((e) => e.estado !== 'cancelada').flatMap((e) => e.tags || []))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
-        return tagsUsadas.length ? `<details class="removidas-detalhe"><summary>Feeds por área temática (${tagsUsadas.length})</summary><div class="ferramentas" style="margin-top:8px">${tagsUsadas.map((tg) => `<button type="button" class="btn btn-mini" data-copiar="${esc(urlIcsTema(tg))}">${icone('copy', 13)}${esc(tg)}</button>`).join('')}</div></details>` : '';
-      })()}
-    </section>
-    <section class="cartao" style="margin-top:16px"><h3>Dados e ferramentas</h3>
+      ${tagsUsadas.length ? `<details class="removidas-detalhe" open><summary>Feeds por área temática (${tagsUsadas.length})</summary><div class="ferramentas" style="margin-top:8px">${tagsUsadas.map((tg) => `<button type="button" class="btn btn-mini" data-copiar="${esc(urlIcsTema(tg))}">${icone('copy', 13)}${esc(tg)}</button>`).join('')}</div></details>` : ''}
+    </section>`;
+}
+
+function htmlDefFerramentas() {
+  const d = (appState.publicados || appState.dados).actualizado;
+  const dadosEm = d ? `Dados publicados em ${new Intl.DateTimeFormat('pt-PT', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(d))}.` : 'Sem data de publicação nos dados.';
+  const links = window.__DADOS_EMBUTIDOS__ ? '' : `
+    <h4>Descarregar</h4>
+    <div class="ferramentas">
+      <a id="lig-autonomo" class="btn" href="Actividades-Formativas-e-Cientificas.html" download>HTML autónomo</a>
+      <a id="lig-zip" class="btn" href="Actividades-portatil.zip" download>ZIP portátil</a>
+      <a id="lig-windows" class="btn" href="Instalador-Windows.zip" download>Instalador para Windows</a>
+      <a id="lig-instaladores" class="btn" href="https://github.com/lspinhia/Area-C/releases/latest" target="_blank" rel="noopener">Instaladores (Windows, macOS, Linux)</a>
+    </div>`;
+  return `
+    <section class="cartao"><h3>Dados e ferramentas</h3>
       <p>${dadosEm} Sem dados clínicos de doentes.</p>
       <div class="ferramentas">
         <button class="btn" id="btn-modo-edicao" data-modo-edicao>${appState.edicao ? 'Sair do modo de edição' : 'Modo de edição'}</button>
         <a class="btn" href="#kiosk">${icone('tv', 14)}Modo Ecrã / Sala</a>
         <a class="btn" href="${esc(urlManual())}" target="_blank" rel="noopener">${icone('book', 14)}Manual do utilizador (PDF)</a>
+        <a class="btn" href="#acerca">${icone('help-circle', 14)}Acerca e informação técnica</a>
       </div>
       ${links}
     </section>`;
@@ -897,9 +908,10 @@ function infoTecnica(versaoApp, dataVersao) {
   const origem = location.protocol === 'file:' ? 'Ficheiro local' : `${location.origin}${location.pathname}`;
   const publicado = (appState.publicados || appState.dados).actualizado;
   return [
-    ['Aplicação', 'Actividades Formativas e Científicas — Medicina Interna, Área C (ULS Santa Maria)'],
+    ['Aplicação', 'Área C — Actividades Formativas e Científicas (Medicina Interna, ULS Santa Maria)'],
     ['Versão', `${versaoApp} (${fmt(dataVersao, { day: 'numeric', month: 'long', year: 'numeric' })})`],
     ['Direitos de autor', `© ${dataVersao.slice(0, 4)} Luís Santos Pinheiro`],
+    ['Desenvolvimento', 'Desenvolvido com o Claude Code e Google Antigravity'],
     ['Modo de execução', modoExecucao()],
     ['Endereço', origem],
     ['Dados publicados em', publicado ? new Intl.DateTimeFormat('pt-PT', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(publicado)) : '—'],
@@ -921,18 +933,6 @@ function infoTecnica(versaoApp, dataVersao) {
   ];
 }
 
-function htmlAcerca(versaoApp, dataVersao) {
-  const linhas = infoTecnica(versaoApp, dataVersao).map(([r, v, id]) => {
-    const conteudo = id && id.startsWith('lig-') ? ligacaoSegura(v, v) : esc(v);
-    return `<dt>${esc(r)}</dt><dd${id && !id.startsWith('lig-') ? ` id="${id}"` : ''}>${conteudo}</dd>`;
-  }).join('');
-  return `
-    <section class="cartao"><h3>Acerca</h3>
-      <dl class="tecnico">${linhas}</dl>
-      <div class="accoes" style="justify-content:flex-start"><button class="btn" data-copiar-info>Copiar informação técnica</button><button class="btn" data-ver-novidades>${icone('sparkles', 14)}Novidades da v${esc(versaoApp)}</button></div>
-    </section>`;
-}
-
 async function preencherAcerca() {
   const cacheEl = $('#ac-cache');
   const armazEl = $('#ac-armaz');
@@ -946,16 +946,48 @@ async function preencherAcerca() {
   } catch { if (armazEl) armazEl.textContent = 'Indisponível'; }
 }
 
-export function renderDefinicoes(versaoApp, dataVersao) {
-  const acerca = vista.sub === 'acerca';
+export function renderAcerca(versaoApp, dataVersao) {
+  const linhas = infoTecnica(versaoApp, dataVersao).map(([r, v, id]) => {
+    const conteudo = id && id.startsWith('lig-') ? ligacaoSegura(v, v) : esc(v);
+    return `<dt>${esc(r)}</dt><dd${id && !id.startsWith('lig-') ? ` id="${id}"` : ''}>${conteudo}</dd>`;
+  }).join('');
+  main.innerHTML = `
+    <div class="cabecalho-sep">
+      <div><h2>${icone('help-circle', 20)} Acerca e Manual</h2><p>Informações da aplicação, manual do utilizador em PDF e diagnóstico técnico.</p></div>
+    </div>
+    <section class="cartao">
+      <div class="ferramentas" style="margin:0 0 14px">
+        <a class="btn btn-primario" href="${esc(urlManual())}" target="_blank" rel="noopener">${icone('book', 15)}Manual do Utilizador (PDF)</a>
+        <button class="btn" data-ver-novidades>${icone('sparkles', 14)}Novidades da v${esc(versaoApp)}</button>
+        <button class="btn" data-copiar-info>${icone('copy', 14)}Copiar informação técnica</button>
+      </div>
+      <dl class="tecnico">${linhas}</dl>
+    </section>`;
+  preencherAcerca();
+}
+
+export function renderDefinicoes() {
+  const abas = [
+    ['aparencia', 'Aparência'],
+    ['sector', 'O meu sector'],
+    ['calendarios', 'Calendários (.ics)'],
+    ['ferramentas', 'Dados e ferramentas'],
+  ];
+  const sub = abas.some(([k]) => k === vista.sub) ? vista.sub : 'aparencia';
+  const corpo =
+    sub === 'sector'
+      ? htmlDefSector()
+      : sub === 'calendarios'
+        ? htmlDefCalendarios()
+        : sub === 'ferramentas'
+          ? htmlDefFerramentas()
+          : htmlDefAparencia();
   main.innerHTML = `
     <div class="cabecalho-sep"><div><h2>Definições</h2></div></div>
     <nav class="subsep" aria-label="Secções das definições">
-      <a href="#definicoes" ${acerca ? '' : 'aria-current="page"'}>Geral</a>
-      <a href="#definicoes/acerca" ${acerca ? 'aria-current="page"' : ''}>Acerca</a>
+      ${abas.map(([k, rot]) => `<a href="#definicoes/${k}" ${k === sub ? 'aria-current="page"' : ''}>${rot}</a>`).join('')}
     </nav>
-    ${acerca ? htmlAcerca(versaoApp, dataVersao) : htmlGeral()}`;
-  if (acerca) preencherAcerca();
+    ${corpo}`;
 }
 
 // --- Modo Ecrã / Sala de Reuniões (Kiosk) -------------------------------------
@@ -981,8 +1013,8 @@ export function renderKiosk() {
         <div class="kiosk-marca">
           <img src="${esc(iconeAppUrl())}" alt="Área Cool" width="52" height="52">
           <div>
-            <h1>Actividades Formativas e Científicas</h1>
-            <p>Medicina Interna · Área C · ULS Santa Maria</p>
+            <h1>Área C — Actividades Formativas e Científicas</h1>
+            <p>Serviço de Medicina Interna · ULS Santa Maria</p>
           </div>
         </div>
         <div class="kiosk-relogio">

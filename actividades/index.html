@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Actividades Formativas e Científicas — Medicina Interna, Área C</title>
+  <title>Área C — Actividades Formativas e Científicas · Medicina Interna</title>
   <meta name="description" content="Registo e acompanhamento das actividades formativas e científicas da Área C do Serviço de Medicina Interna da ULS Santa Maria.">
   <meta name="theme-color" content="#123a6b">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-PlO3j43Rh9o//yU53ma0WsFWjm6sGAct439N096fyO0='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com https://lspinhia.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
-  <script>(function(){var d=document.documentElement,m;try{var L=localStorage,t=L.getItem("actividades-tema");if(t==="claro"||t==="escuro"){d.dataset.tema=t;m=t}var f=L.getItem("actividades-fonte");if(/^[a-z-]{1,20}$/.test(f))d.dataset.fonte=f;var e=L.getItem("actividades-esquema");if(/^[a-z-]{1,20}$/.test(e))d.dataset.esquema=e}catch(x){}d.dataset.modo=m||(matchMedia("(prefers-color-scheme: dark)").matches?"escuro":"claro")})()</script>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-WWlRxsJfu5X2RD1IBJ2SUSjRGRJWt25SMCKKR3hTq6Y='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com https://lspinhia.github.io; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+  <script>(function(){var d=document.documentElement,m;try{var L=localStorage,t=L.getItem("actividades-tema");if(t==="claro"||t==="escuro"||t==="intermedio"){d.dataset.tema=t;m=t}var f=L.getItem("actividades-fonte");if(/^[a-z-]{1,20}$/.test(f))d.dataset.fonte=f;var e=L.getItem("actividades-esquema");if(/^[a-z-]{1,20}$/.test(e))d.dataset.esquema=e}catch(x){}d.dataset.modo=m||(matchMedia("(prefers-color-scheme: dark)").matches?"escuro":"claro")})()</script>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/favicon.ico" sizes="any">
   <link rel="icon" href="icons/icone-192.png" type="image/png" sizes="192x192">
@@ -24,12 +24,13 @@
     <div class="marca">
       <img src="icons/icone-192.png" alt="Área Cool" width="44" height="44">
       <div>
-        <h1>Actividades Formativas e Científicas</h1>
-        <p>Serviço de Medicina Interna · Área C · ULS Santa Maria</p>
+        <h1>Área C — Actividades Formativas e Científicas</h1>
+        <p>Serviço de Medicina Interna · ULS Santa Maria</p>
       </div>
     </div>
     <div class="topo-accoes">
       <a class="btn btn-claro ocultar-movel" href="#kiosk" title="Modo Ecrã / Sala de Reuniões" aria-label="Modo Ecrã"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 22h8M12 18v4"/></svg><span>Modo Ecrã</span></a>
+      <button id="btn-tema" type="button" class="btn btn-claro" data-ciclar-tema aria-label="Mudar tema" title="Mudar tema (Claro / Intermédio / Escuro / Automático)"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span class="ocultar-movel">Auto</span></button>
       <button id="btn-pesquisa" class="btn btn-claro" data-abrir-pesquisa aria-label="Pesquisar (Ctrl+K ou /)" title="Pesquisar (Ctrl+K ou /)"><svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg> <span class="ocultar-movel">Pesquisar</span><kbd class="ocultar-movel">/</kbd></button>
       <button id="btn-instalar" class="btn btn-claro" hidden>Instalar</button>
     </div>
@@ -47,6 +48,7 @@
     <a href="#estatisticas" data-sep="estatisticas">Estatísticas</a>
     <a href="#edicao" data-sep="edicao" class="so-edicao">Edição</a>
     <a href="#definicoes" data-sep="definicoes" class="sep-def" aria-label="Definições" title="Definições"><svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
+    <a href="#acerca" data-sep="acerca" class="sep-acerca" aria-label="Acerca e Manual" title="Acerca e Manual"><svg class="ico" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></a>
   </nav>
 
   <div id="faixa-rascunho" class="faixa" hidden></div>

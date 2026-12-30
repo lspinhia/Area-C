@@ -13,6 +13,9 @@ const { chromium } = require('playwright');
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'actividades');
 const outDir = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'e2e-shots');
 mkdirSync(outDir, { recursive: true });
+const appJsSrc = readFileSync(join(raiz, 'js', 'app.js'), 'utf8');
+const versaoEsperada = appJsSrc.match(/const VERSAO_APP = '([^']+)'/)?.[1];
+assert.ok(versaoEsperada, 'VERSAO_APP deve existir em app.js');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -56,8 +59,36 @@ try {
 
   await page.goto(baseUrl, { waitUntil: 'networkidle' });
   const versaoTxt = await page.locator('#rodape-versao').textContent();
-  assert.match(versaoTxt || '', /2\.0\.0/);
+  assert.ok((versaoTxt || '').includes(versaoEsperada), `Versão esperada ${versaoEsperada}, obtida: ${versaoTxt}`);
+  const copyTxt = await page.locator('#rodape-copyright').textContent();
+  assert.ok((copyTxt || '').includes('Desenvolvido com o Claude Code e Google Antigravity'), 'Rodapé deve conter créditos de desenvolvimento');
+  const h1Txt = await page.locator('.marca h1').textContent();
+  assert.ok((h1Txt || '').startsWith('Área C'), `Título deve começar por Área C, obtido: ${h1Txt}`);
   await page.screenshot({ path: join(outDir, 'desktop-inicio.png') });
+
+  // Selector de tema na barra superior (incl. Intermédio)
+  await page.locator('#btn-tema').click(); // auto -> claro
+  await page.locator('#btn-tema').click(); // claro -> intermedio
+  const modoIntermedio = await page.evaluate(() => document.documentElement.dataset.modo);
+  assert.equal(modoIntermedio, 'intermedio', 'Deve activar o tema intermédio');
+  await page.screenshot({ path: join(outDir, 'desktop-inicio-intermedio.png') });
+  await page.locator('#btn-tema').click(); // intermedio -> escuro
+  await page.locator('#btn-tema').click(); // escuro -> auto
+
+  // Definições em abas (sem Geral)
+  await page.goto(`${baseUrl}#definicoes`, { waitUntil: 'networkidle' });
+  const subAbas = await page.locator('.subsep a').allTextContents();
+  assert.deepEqual(subAbas.map((t) => t.trim()), ['Aparência', 'O meu sector', 'Calendários (.ics)', 'Dados e ferramentas']);
+  assert.ok(!subAbas.some((t) => /geral/i.test(t)), 'Não deve existir aba Geral');
+  await page.screenshot({ path: join(outDir, 'desktop-definicoes.png') });
+
+  // Acerca e Manual (?)
+  await page.locator('.separadores a.sep-acerca').click();
+  await page.waitForSelector('dl.tecnico');
+  const acercaTxt = await page.locator('#conteudo').textContent();
+  assert.ok((acercaTxt || '').includes('Manual do Utilizador (PDF)'), 'Acerca deve disponibilizar o Manual em PDF');
+  assert.ok((acercaTxt || '').includes('Desenvolvido com o Claude Code e Google Antigravity'), 'Acerca deve conter créditos de desenvolvimento');
+  await page.screenshot({ path: join(outDir, 'desktop-acerca.png') });
 
   // Calendário
   await page.goto(`${baseUrl}#calendario`, { waitUntil: 'networkidle' });

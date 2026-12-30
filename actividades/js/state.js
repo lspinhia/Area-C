@@ -3,6 +3,7 @@ import {
   TIPOS, ESTADOS, responsavel, iso, deIso, somarDias, pad, mapaFeriados, ordenar, urlSegura, slugSector, prontidaoEvento,
 } from './regras.js';
 import { gerarIcs } from './ics.js';
+import { icone } from './icons.js';
 
 export const BASE_PUBLICA = 'https://lspinhia.github.io/Area-C/';
 export const URL_PUBLICADOS = `${BASE_PUBLICA}data/actividades.json`;
@@ -24,7 +25,8 @@ export const CHAVE_CACHE_PUBLICADOS = 'actividades-publicados-cache';
 export const CHAVE_ULTIMA_VERSAO_VISTA = 'actividades-versao-vista';
 
 export const TIPOS_SESSAO = ['clinica', 'externa', 'mensal', 'caml', 'visita'];
-export const SEPARADORES = ['inicio', 'calendario', ...TIPOS_SESSAO, 'arquivo', 'estatisticas', 'edicao', 'definicoes', 'kiosk'];
+export const SEPARADORES = ['inicio', 'calendario', ...TIPOS_SESSAO, 'arquivo', 'estatisticas', 'edicao', 'definicoes', 'acerca', 'kiosk'];
+export const DEF_SUBS = ['aparencia', 'sector', 'calendarios', 'ferramentas'];
 
 export function lerOpcao(chave, validos, omissao) {
   let v = null;
@@ -440,9 +442,10 @@ export function eventosFiltrados() {
 
 // --- Aparência ---------------------------------------------------------------
 export const TEMAS = {
-  auto: { nome: 'Automático', desc: 'Segue o sistema' },
-  claro: { nome: 'Claro', desc: 'Fundo claro' },
-  escuro: { nome: 'Escuro', desc: 'Fundo escuro' },
+  auto: { nome: 'Automático', curto: 'Auto', desc: 'Segue o sistema', ico: 'monitor' },
+  claro: { nome: 'Claro', curto: 'Claro', desc: 'Fundo claro', ico: 'sun' },
+  intermedio: { nome: 'Intermédio', curto: 'Intermédio', desc: 'Fundo escuro suave e cartões claros', ico: 'contrast' },
+  escuro: { nome: 'Escuro', curto: 'Escuro', desc: 'Fundo escuro', ico: 'moon' },
 };
 export const ESQUEMAS = {
   azul: { nome: 'Azul', amostra: ['#123a6b', '#f4f6f9', '#10151c', '#8fb6ec'] },
@@ -468,8 +471,12 @@ export const aparencia = {
   fonte: lerOpcao(CHAVE_FONTE, FONTES, ''),
 };
 
-export const modoEfectivo = () =>
-  aparencia.tema === 'escuro' || (aparencia.tema === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches) ? 'escuro' : 'claro';
+export const modoEfectivo = () => {
+  if (aparencia.tema === 'intermedio') return 'intermedio';
+  if (aparencia.tema === 'escuro') return 'escuro';
+  if (aparencia.tema === 'claro') return 'claro';
+  return matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro';
+};
 
 export function aplicarAparencia() {
   const r = document.documentElement;
@@ -482,6 +489,13 @@ export function aplicarAparencia() {
   else delete r.dataset.fonte;
   const meta = $('meta[name="theme-color"]');
   if (meta) meta.content = getComputedStyle(r).getPropertyValue('--topo').trim() || '#123a6b';
+  const btnTema = $('#btn-tema');
+  if (btnTema) {
+    const info = TEMAS[aparencia.tema] || TEMAS.auto;
+    btnTema.innerHTML = `${icone(info.ico, 16)}<span class="ocultar-movel">${esc(info.curto || info.nome)}</span>`;
+    btnTema.title = `Tema: ${info.nome} (clique para alternar)`;
+    btnTema.setAttribute('aria-label', `Mudar tema — actual: ${info.nome}`);
+  }
 }
 
 export function fonteInstalada(teste) {

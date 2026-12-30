@@ -1,6 +1,6 @@
 {
   "versao": 1,
-  "actualizado": "2026-12-18T21:53:40.163Z",
+  "actualizado": "2026-12-30T19:18:30.360Z",
   "configuracao": {
     "horarios": {
       "clinica": {
@@ -816,6 +816,98 @@
       "anexos": [],
       "areaResponsavel": "Área D",
       "areaOutra": ""
+    }
+  ],
+  "equipa": [
+    {
+      "nome": "Ana Barbosa",
+      "grau": "Especialista",
+      "setor": "2-A"
+    },
+    {
+      "nome": "Ana Melício",
+      "grau": "Especialista",
+      "setor": "2-A"
+    },
+    {
+      "nome": "Armando Bráz",
+      "grau": "Especialista",
+      "setor": "2-C"
+    },
+    {
+      "nome": "Fábia Cerqueira",
+      "grau": "Especialista",
+      "setor": "2-A"
+    },
+    {
+      "nome": "Federica Parlato",
+      "grau": "Especialista",
+      "setor": "UCIMI"
+    },
+    {
+      "nome": "Hélder Gonçalves",
+      "grau": "Especialista",
+      "setor": "2-A"
+    },
+    {
+      "nome": "Joana Martins",
+      "grau": "Especialista",
+      "setor": "1-D"
+    },
+    {
+      "nome": "João Luís Cavaco",
+      "grau": "Especialista",
+      "setor": "2-A"
+    },
+    {
+      "nome": "João Madeira Lopes",
+      "grau": "Especialista",
+      "setor": "UCIMI"
+    },
+    {
+      "nome": "Jorge Prazeres",
+      "grau": "Especialista",
+      "setor": "1-D"
+    },
+    {
+      "nome": "Luís Santos Pinheiro",
+      "grau": "Especialista",
+      "setor": "Coordenação"
+    },
+    {
+      "nome": "Maria João Gomes",
+      "grau": "Especialista",
+      "setor": "2-C"
+    },
+    {
+      "nome": "Mariana Simões",
+      "grau": "Especialista",
+      "setor": "1-D"
+    },
+    {
+      "nome": "Nina Jancar",
+      "grau": "Especialista",
+      "setor": "1-D"
+    },
+    {
+      "nome": "Patrícia Howell Monteiro",
+      "grau": "Especialista",
+      "setor": "2-C"
+    },
+    {
+      "nome": "Patrício Aguiar",
+      "grau": "Especialista",
+      "setor": "1-D"
+    },
+    {
+      "nome": "Sara Teixeira",
+      "grau": "Especialista",
+      "setor": "2-A"
+    },
+    {
+      "nome": "Tiago Branco",
+      "grau": "Especialista",
+      "setor": "2-A"
     }
   ]
 }

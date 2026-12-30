@@ -28,6 +28,158 @@ export const CHAVE_ULTIMA_VERSAO_VISTA = 'actividades-versao-vista';
 export const TIPOS_SESSAO = ['clinica', 'externa', 'mensal', 'caml', 'visita'];
 export const SEPARADORES = ['inicio', 'calendario', ...TIPOS_SESSAO, 'arquivo', 'estatisticas', 'edicao', 'definicoes', 'acerca', 'kiosk'];
 export const DEF_SUBS = ['aparencia', 'sector', 'calendarios', 'ferramentas'];
+export const ACERCA_SUBS = ['info', 'manual', 'versoes'];
+
+// Histórico consolidado de versões (fonte única para a aba «Evolução das versões» e diálogo «Novidades»).
+export const HISTORICO_VERSOES = [
+  {
+    versao: '2.3.0',
+    data: '2026-12-30',
+    titulo: 'Separador Acerca em 3 abas',
+    tag: 'v2.3.0',
+    itens: [
+      'Separador Acerca («?») reorganizado em 3 abas: Acerca, Manual e Evolução das versões.',
+      'Nova aba «Manual» com acesso directo ao PDF, descarga offline, Guia Rápido integrado e índice das 11 páginas.',
+      'Nova aba «Evolução das versões» com o histórico completo desde a v1.0.0 até à versão actual.',
+      'Janela «Novidades da versão» ligada directamente ao histórico completo (fonte única de verdade).',
+    ],
+  },
+  {
+    versao: '2.2.1',
+    data: '2026-12-30',
+    titulo: 'Correcção de contraste no tema Intermédio',
+    tag: 'v2.2.1',
+    itens: [
+      'Corrige a cor do texto dos chips de filtro no Calendário (texto escuro sobre fundo branco).',
+      'Corrige o contraste do rótulo «Ano» em Estatísticas e dos textos/botão «Limpar filtro» em legendas fora dos cartões.',
+      'Reforça os testes E2E Playwright com asserções de cor computada no tema Intermédio.',
+    ],
+  },
+  {
+    versao: '2.2.0',
+    data: '2026-12-30',
+    titulo: 'Auditoria completa (Tiers 1, 2 e 3)',
+    tag: 'v2.2.0',
+    itens: [
+      'Vista Anual (12 meses) interactiva no Calendário, com feriados, bloqueios e pontos coloridos por tipo.',
+      '«O meu perfil» nas Definições (além de «O meu sector»): próxima apresentação/moderação no Início, .ics pessoal e Portefólio PDF num clique.',
+      'Equidade da equipa nas Estatísticas: membros activos ordenados de menor para maior carga para distribuir convites de forma justa.',
+      'Filtro rápido «Por preparar» nas abas de tipo e atalho clicável no indicador do Início.',
+      'Ordenação clicável nas tabelas (Data, Tema, Orador, Sector/Área e Estado) e exportação do programa em Markdown para actas.',
+      'Criação em série (semanal/quinzenal) no formulário de nova actividade, saltando feriados e pausas automaticamente.',
+      'Total de horas formativas no Portefólio de Internato (PDF) e separação rigorosa dos 13 domínios curriculares de Medicina Interna.',
+      'Botão «Pedir por email» (mailto:) no detalhe da sessão, edição completa de membros (incl. estado activo/inactivo) e confirmação ao eliminar.',
+      'Correcções estruturais: helper v2 partilhado nos scripts Node, cache offline dinâmica de anos/*.json, verificação anti-PII reforçada (URLs, fixos e email), fecho de diálogos no backdrop e Node 24 em todo o CI.',
+    ],
+  },
+  {
+    versao: '2.1.1',
+    data: '2026-12-30',
+    titulo: 'Banner superior no tema Intermédio',
+    tag: 'v2.1.1',
+    itens: [
+      'Corrige a cascata CSS do tema Intermédio para que o banner superior (--topo) e as cores de destaque sigam fielmente o esquema de cores seleccionado.',
+      'Adiciona validação E2E do banner superior com tema Intermédio + esquema Petróleo.',
+    ],
+  },
+  {
+    versao: '2.1.0',
+    data: '2026-12-30',
+    titulo: 'Tema Intermédio, selector rápido e Definições em abas',
+    tag: 'v2.1.0',
+    itens: [
+      'Novo tema Intermédio: fundo escuro suave (adaptado aos 6 esquemas de cores) com cartões e caixas claros.',
+      'Selector rápido de tema com ícone directamente na barra superior, ao lado de «Modo Ecrã».',
+      'Acesso directo a «Acerca e Manual» através do ícone «?» bem visível ao lado das Definições, com ligação destacada para o Manual em PDF.',
+      'Definições reorganizadas em 4 abas (Aparência, O meu sector, Calendários .ics e Dados e ferramentas), eliminando a aba Geral.',
+      'Separador seleccionado destacado a negrito e em MAIÚSCULAS (incluindo sub-abas e navegação móvel).',
+      'Título da barra superior e ecrã de sala actualizados com «Área C» em primeiro lugar.',
+      'Créditos de desenvolvimento («Desenvolvido com o Claude Code e Google Antigravity») no rodapé e no «Acerca».',
+    ],
+  },
+  {
+    versao: '2.0.0',
+    data: '2026-12-30',
+    titulo: 'Plataforma completa v2 particionada por ano',
+    tag: 'v2.0.0',
+    itens: [
+      'Esquema v2 com dados particionados por ano (index.json, config.json, equipa.json e anos/YYYY.json) e IDs estáveis de equipa — migração automática v1→v2.',
+      'Alerta preventivo anti-dados de doentes antes de guardar e publicar.',
+      'Submissão de alterações como proposta via Pull Request directamente na aplicação (além da publicação directa em main).',
+      'Rotação inteligente 2.0 com pesos configuráveis, suporte a Sessão Mensal (Áreas A–D) e respeito automático a congressos/bloqueios.',
+      'Checklist COI de 3 itens nas Sessões Externas e tabela de transparência de patrocínios nas Estatísticas e no Relatório Anual (PDF).',
+      'Arquivo Científico v2 com Objectivos, Mensagens-chave (take-home) e referências clicáveis DOI / PubMed.',
+      'Portefólio de Internato (PDF) com domínios temáticos cobertos, ano de internato e painel de lacunas curriculares de Medicina Interna.',
+      'Ligações directas para Google Calendar e Outlook Web, feeds .ics por área temática, resumo semanal automático e testes E2E Playwright.',
+    ],
+  },
+  {
+    versao: '1.32.0',
+    data: '2026-12-30',
+    titulo: 'Auditoria técnica e fiabilidade',
+    tag: 'v1.32.0',
+    itens: [
+      'Correcção de bugs de edição, datas, validação de horários/pausas e segurança XSS/CSV.',
+      'Validação rigorosa da consistência de versões e do hash SHA-256 da CSP.',
+      'Actualização dos workflows GitHub Actions para acções nativas Node 24 e reconstrução do Manual PDF.',
+    ],
+  },
+  {
+    versao: '1.31.0',
+    data: '2026-12-19',
+    titulo: 'Arquivo Científico, Modo Ecrã e arrastar-e-largar',
+    tag: 'v1.31.0',
+    itens: [
+      'Biblioteca de ícones SVG inline (zero dependências), barra de separadores translúcida e hero colapsável.',
+      'Estado «A DECORRER AGORA» em directo, indicador de prontidão das sessões e tags temáticas.',
+      'Novo separador Arquivo Científico, Modo Ecrã / Sala de Reuniões (#kiosk com Wake Lock) e arrastar-e-largar no calendário.',
+      'Edição rápida em painel lateral, fecho de sessões passadas em bloco, rotação automática e directório de equipa com detecção de nomes semelhantes.',
+    ],
+  },
+  {
+    versao: '1.30.0–1.30.1',
+    data: '2026-12-18',
+    titulo: 'Códigos QR, Calendário PDF e Cartaz',
+    tag: 'v1.30.1',
+    itens: [
+      'Gerador de código QR ISO/IEC 18004 (versões 1–10) sem dependências externas.',
+      'Calendário mensal para afixar em PDF (A4 paisagem), resumo por orador (PDF) e cartaz de sessão única (A4 retrato).',
+      'Ajustes de impressão e orientação automática dos PDFs.',
+    ],
+  },
+  {
+    versao: '1.29.0–1.29.1',
+    data: '2026-12-18',
+    titulo: 'Pesquisa global, «O meu sector» e navegação móvel',
+    tag: 'v1.29.1',
+    itens: [
+      'Cartão de destaque da próxima sessão no Início, faixa «O meu sector» e indicadores com barra de progresso.',
+      'Pesquisa global e paleta de comandos (Ctrl+K ou /) insensível a acentos, atalhos de teclado e navegação inferior móvel.',
+      'Estatísticas interactivas com drill-down, resumo de alterações (diff) e histórico de publicações.',
+    ],
+  },
+  {
+    versao: '1.28.0',
+    data: '2026-12-18',
+    titulo: 'Instaladores nativos Tauri e versão autónoma',
+    tag: 'v1.28.0',
+    itens: [
+      'Aplicação desktop nativa (Tauri) para Windows (.exe), macOS (.dmg) e Linux (.AppImage/.deb) gerada automaticamente em GitHub Actions.',
+      'Instalador Windows .bat sem direitos de administrador (%LOCALAPPDATA%) e ficheiro HTML autónomo offline.',
+    ],
+  },
+  {
+    versao: '1.0.0–1.2.0',
+    data: '2026-12-09',
+    titulo: 'Lançamento inicial da Área C',
+    tag: 'v1.0.0',
+    itens: [
+      'Aplicação web progressiva (PWA) offline para gestão das actividades formativas e científicas da Área C (ULS Santa Maria).',
+      'Calendário mensal e semanal, os 5 tipos de sessão, feriados portugueses/Lisboa automáticos, exportação .ics/CSV/PDF e publicação via GitHub.',
+      'Temas Claro/Escuro, 6 esquemas de cores e 7 tipos de letra do sistema.',
+    ],
+  },
+];
 
 export function lerOpcao(chave, validos, omissao) {
   let v = null;

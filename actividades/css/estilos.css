@@ -914,3 +914,25 @@ button.lacuna-pill:hover { filter: brightness(.95); }
 .eq-zero { background: var(--aviso-fundo); color: var(--aviso); font-size: .72rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; }
 .md-preview { width: 100%; min-height: 280px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .8rem; line-height: 1.4; }
 .serie-detalhe summary { cursor: pointer; font-weight: 600; color: var(--primaria); font-size: .88rem; }
+
+/* --- Melhorias 2.3.0: Acerca em 3 abas (Acerca, Manual e Evolução das versões) --- */
+.versoes-lista { display: flex; flex-direction: column; gap: 12px; }
+.versao-card { border-left: 4px solid var(--linha); }
+.versao-card.actual { border-left-color: var(--primaria); }
+.versao-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 4px; }
+.versao-badge {
+  display: inline-block; font-weight: 700; font-size: .84rem; padding: 2px 10px; border-radius: 999px;
+  background: var(--primaria-clara); color: var(--primaria); font-variant-numeric: tabular-nums;
+}
+.versao-atual {
+  display: inline-block; font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em;
+  padding: 2px 8px; border-radius: 999px; background: var(--primaria); color: var(--cartao);
+}
+.versao-data { color: var(--suave); font-size: .82rem; margin-left: auto; font-variant-numeric: tabular-nums; }
+.versao-card h3 { margin: 2px 0 6px; font-size: 1rem; }
+.versao-card .novidades-lista { margin: 4px 0 0; }
+.versao-rodape { margin-top: 8px; font-size: .82rem; }
+.manual-resumo-grelha { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-top: 14px; }
+.manual-resumo-grelha h4 { margin: 0 0 6px; color: var(--primaria); }
+.manual-resumo-grelha ul { margin: 0; padding-left: 18px; font-size: .9rem; line-height: 1.45; }
+@media (max-width: 700px) { .versao-data { margin-left: 0; } }

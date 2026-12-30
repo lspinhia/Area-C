@@ -94,13 +94,21 @@ try {
   await page.locator('label.opcao:has(input[name="def-tema"][value="auto"])').click();
   await page.screenshot({ path: join(outDir, 'desktop-definicoes.png') });
 
-  // Acerca e Manual (?)
+  // Acerca em 3 abas: Acerca, Manual e Evolução das versões
   await page.locator('.separadores a.sep-acerca').click();
   await page.waitForSelector('dl.tecnico');
+  const acercaAbas = await page.locator('.subsep a').allTextContents();
+  assert.deepEqual(acercaAbas.map((t) => t.trim()), ['Acerca', 'Manual', 'Evolução das versões']);
   const acercaTxt = await page.locator('#conteudo').textContent();
   assert.ok((acercaTxt || '').includes('Manual do Utilizador (PDF)'), 'Acerca deve disponibilizar o Manual em PDF');
   assert.ok((acercaTxt || '').includes('Desenvolvido com o Claude Code e Google Antigravity'), 'Acerca deve conter créditos de desenvolvimento');
   await page.screenshot({ path: join(outDir, 'desktop-acerca.png') });
+  await page.goto(`${baseUrl}#acerca/manual`, { waitUntil: 'networkidle' });
+  assert.ok(((await page.locator('#conteudo').textContent()) || '').includes('Manual do Utilizador (PDF)'), 'Aba Manual deve apresentar o PDF');
+  await page.goto(`${baseUrl}#acerca/versoes`, { waitUntil: 'networkidle' });
+  const versoesTxt = (await page.locator('#conteudo').textContent()) || '';
+  assert.ok(versoesTxt.includes(`v${versaoEsperada}`) && versoesTxt.includes('v2.0.0') && versoesTxt.includes('v1.0.0'), 'Aba Evolução das versões deve listar histórico completo');
+  await page.screenshot({ path: join(outDir, 'desktop-acerca-versoes.png') });
 
   // Calendário (Mês, Semana e Ano)
   await page.goto(`${baseUrl}#calendario`, { waitUntil: 'networkidle' });

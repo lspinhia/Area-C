@@ -15,7 +15,7 @@ import {
   cor, etiquetaEstado, eDoMeuSector, textoContagemDias, estadoEmDireto, etiquetaProntidao,
   haRascunho, eventosFiltrados, eventosDoMesSemDuplicar, urlIcs, urlIcsSector, urlIcsTema, urlManual, BASE_PUBLICA,
   TIPOS_SESSAO, CHAVE_BASE, TEMAS, ESQUEMAS, FONTES, aparencia, modoEfectivo, fonteInstalada, iconeAppUrl,
-  unicosOrdenados, equipaActiva,
+  unicosOrdenados, equipaActiva, HISTORICO_VERSOES,
 } from './state.js';
 import { configGithub } from './github.js';
 
@@ -1061,24 +1061,126 @@ async function preencherAcerca() {
   } catch { if (armazEl) armazEl.textContent = 'Indisponível'; }
 }
 
-export function renderAcerca(versaoApp, dataVersao) {
+function htmlAcercaInfo(versaoApp, dataVersao) {
   const linhas = infoTecnica(versaoApp, dataVersao).map(([r, v, id]) => {
     const conteudo = id && id.startsWith('lig-') ? ligacaoSegura(v, v) : esc(v);
     return `<dt>${esc(r)}</dt><dd${id && !id.startsWith('lig-') ? ` id="${id}"` : ''}>${conteudo}</dd>`;
   }).join('');
-  main.innerHTML = `
-    <div class="cabecalho-sep">
-      <div><h2>${icone('help-circle', 20)} Acerca e Manual</h2><p>Informações da aplicação, manual do utilizador em PDF e diagnóstico técnico.</p></div>
-    </div>
+  return `
     <section class="cartao">
       <div class="ferramentas" style="margin:0 0 14px">
         <a class="btn btn-primario" href="${esc(urlManual())}" target="_blank" rel="noopener">${icone('book', 15)}Manual do Utilizador (PDF)</a>
+        <a class="btn" href="#acerca/versoes">${icone('history', 14)}Evolução das versões</a>
         <button class="btn" data-ver-novidades>${icone('sparkles', 14)}Novidades da v${esc(versaoApp)}</button>
         <button class="btn" data-copiar-info>${icone('copy', 14)}Copiar informação técnica</button>
       </div>
       <dl class="tecnico">${linhas}</dl>
     </section>`;
-  preencherAcerca();
+}
+
+function htmlAcercaManual(versaoApp) {
+  return `
+    <section class="cartao">
+      <h3>Manual do Utilizador (PDF — v${esc(versaoApp)})</h3>
+      <p style="color:var(--suave);margin-top:0">Guia ilustrado de 11 páginas com Guia Rápido numa só página, capturas reais da aplicação, regras automáticas, QR Codes, PDFs e gestão de edição.</p>
+      <div class="ferramentas" style="margin:0 0 10px">
+        <a class="btn btn-primario" href="${esc(urlManual())}" target="_blank" rel="noopener">${icone('book', 15)}Abrir Manual do Utilizador (PDF)</a>
+        <a class="btn" href="${esc(urlManual())}" download="Manual-Utilizador-Area-C.pdf">${icone('download', 14)}Descarregar PDF</a>
+        <button type="button" class="btn" data-atalhos>${icone('keyboard', 14)}Ver atalhos de teclado (?)</button>
+      </div>
+      <div class="manual-resumo-grelha">
+        <div class="cartao" style="box-shadow:none">
+          <h4>Acesso e instalação</h4>
+          <ul>
+            <li><b>Web:</b> <code>lspinhia.github.io/Area-C</code></li>
+            <li><b>PWA:</b> Chrome / Edge → <i>Instalar</i> (funciona offline).</li>
+            <li><b>Desktop:</b> instaladores Windows, macOS e Linux nas <i>Releases</i> do GitHub.</li>
+            <li><b>Sem admin:</b> <code>Instalador-Windows.zip</code> ou HTML autónomo.</li>
+          </ul>
+        </div>
+        <div class="cartao" style="box-shadow:none">
+          <h4>Temas e navegação</h4>
+          <ul>
+            <li><b>3 temas:</b> Claro, Intermédio (cartões claros + fundo suave) e Escuro, além do Automático.</li>
+            <li><b>Selector rápido:</b> ícone ao lado de <i>Modo Ecrã</i>.</li>
+            <li><b>Aba activa:</b> destacada a <b>NEGRITO e MAIÚSCULAS</b>.</li>
+            <li><b>Pesquisa global:</b> <kbd>Ctrl+K</kbd> ou <kbd>/</kbd> (insensível a acentos).</li>
+          </ul>
+        </div>
+        <div class="cartao" style="box-shadow:none">
+          <h4>Calendários, listas e PDFs</h4>
+          <ul>
+            <li><b>Vistas:</b> Semana, Mês, Ano (12 meses) e Agenda móvel.</li>
+            <li><b>Por preparar:</b> filtro rápido nas abas de tipo e no Início.</li>
+            <li><b>5 formatos PDF:</b> Relatório Anual, Portefólio com horas, Lista, Calendário mensal e Cartaz.</li>
+            <li><b>Exportar:</b> <code>.ics</code> (geral, sector, tema, perfil), CSV e Markdown.</li>
+          </ul>
+        </div>
+        <div class="cartao" style="box-shadow:none">
+          <h4>Edição e privacidade</h4>
+          <ul>
+            <li><b>Zero dados clínicos:</b> alerta preventivo anti-PII antes de guardar e publicar.</li>
+            <li><b>Esquema v2:</b> dados particionados por ano e equipa com IDs fixos.</li>
+            <li><b>Criação em série:</b> semanal/quinzenal saltando feriados e pausas.</li>
+            <li><b>GitHub:</b> publicação atómica em <code>main</code> ou proposta via Pull Request.</li>
+          </ul>
+        </div>
+      </div>
+      <h4>Índice do Manual em PDF</h4>
+      <dl class="tecnico">
+        <dt>Página 1–2</dt><dd>Capa e Guia Rápido numa Só Página (pronto a imprimir)</dd>
+        <dt>Página 3</dt><dd>Novidades da versão e resumo das correcções</dd>
+        <dt>Página 4–5</dt><dd>Visão geral, instalação, Início e Modo Ecrã (Kiosk)</dd>
+        <dt>Página 6–7</dt><dd>Detalhe, checklist COI, Calendário (Mês/Semana/Ano) e atalhos</dd>
+        <dt>Página 8–9</dt><dd>Arquivo Científico v2 (DOI/PubMed), regras, feeds .ics, Estatísticas e PDFs</dd>
+        <dt>Página 10–11</dt><dd>Definições (4 abas), Acerca (?), Pull Requests, FAQ e créditos</dd>
+      </dl>
+    </section>`;
+}
+
+function htmlAcercaVersoes(versaoApp) {
+  const cartoes = HISTORICO_VERSOES.map((v) => {
+    const actual = v.versao === versaoApp;
+    const dataFmt = v.data ? fmt(v.data, { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    const linkRel = v.tag
+      ? `<div class="versao-rodape">${ligacaoSegura(`https://github.com/lspinhia/Area-C/releases/tag/${v.tag}`, `Ver release ${v.tag} no GitHub`)}</div>`
+      : '';
+    return `<article class="cartao versao-card ${actual ? 'actual' : ''}">
+      <div class="versao-cab">
+        <span class="versao-badge">v${esc(v.versao)}</span>
+        ${actual ? '<span class="versao-atual">Actual</span>' : ''}
+        <span class="versao-data">${esc(dataFmt)}</span>
+      </div>
+      <h3>${esc(v.titulo)}</h3>
+      <ul class="novidades-lista">${v.itens.map((item) => `<li>${esc(item)}</li>`).join('')}</ul>
+      ${linkRel}
+    </article>`;
+  }).join('');
+  return `<div class="versoes-lista">${cartoes}</div>`;
+}
+
+export function renderAcerca(versaoApp, dataVersao) {
+  const abas = [
+    ['info', 'Acerca'],
+    ['manual', 'Manual'],
+    ['versoes', 'Evolução das versões'],
+  ];
+  const sub = abas.some(([k]) => k === vista.sub) ? vista.sub : 'info';
+  const corpo =
+    sub === 'manual'
+      ? htmlAcercaManual(versaoApp)
+      : sub === 'versoes'
+        ? htmlAcercaVersoes(versaoApp)
+        : htmlAcercaInfo(versaoApp, dataVersao);
+  main.innerHTML = `
+    <div class="cabecalho-sep">
+      <div><h2>${icone('help-circle', 20)} Acerca e Manual</h2><p>Informações da aplicação, manual do utilizador e histórico completo de versões.</p></div>
+    </div>
+    <nav class="subsep" aria-label="Secções de Acerca">
+      ${abas.map(([k, rot]) => `<a href="#acerca/${k}" ${k === sub ? 'aria-current="page"' : ''}>${rot}</a>`).join('')}
+    </nav>
+    ${corpo}`;
+  if (sub === 'info') preencherAcerca();
 }
 
 export function renderDefinicoes() {

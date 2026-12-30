@@ -78,7 +78,7 @@ try {
   // Definições em abas (sem Geral) + esquema de cores no tema Intermédio
   await page.goto(`${baseUrl}#definicoes`, { waitUntil: 'networkidle' });
   const subAbas = await page.locator('.subsep a').allTextContents();
-  assert.deepEqual(subAbas.map((t) => t.trim()), ['Aparência', 'O meu sector', 'Calendários (.ics)', 'Dados e ferramentas']);
+  assert.deepEqual(subAbas.map((t) => t.trim()), ['Aparência', 'O meu perfil e sector', 'Calendários (.ics)', 'Dados e ferramentas']);
   assert.ok(!subAbas.some((t) => /geral/i.test(t)), 'Não deve existir aba Geral');
   await page.locator('label.opcao:has(input[name="def-tema"][value="intermedio"])').click();
   await page.locator('label.opcao:has(input[name="def-esquema"][value="petroleo"])').click();
@@ -89,6 +89,8 @@ try {
   assert.equal(coresIntermedio.topoVar, '#0b5560', 'Variável --topo no tema Intermédio deve seguir o esquema Petróleo');
   assert.equal(coresIntermedio.topoBg, 'rgb(11, 85, 96)', 'Banner superior no tema Intermédio deve seguir o esquema Petróleo');
   await page.locator('label.opcao:has(input[name="def-esquema"][value="azul"])').click();
+  await page.locator('label.opcao:has(input[name="def-tema"][value="escuro"])').click();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.modo), 'escuro', 'Deve activar o tema escuro');
   await page.locator('label.opcao:has(input[name="def-tema"][value="auto"])').click();
   await page.screenshot({ path: join(outDir, 'desktop-definicoes.png') });
 
@@ -100,16 +102,48 @@ try {
   assert.ok((acercaTxt || '').includes('Desenvolvido com o Claude Code e Google Antigravity'), 'Acerca deve conter créditos de desenvolvimento');
   await page.screenshot({ path: join(outDir, 'desktop-acerca.png') });
 
-  // Calendário
+  // Calendário (Mês, Semana e Ano)
   await page.goto(`${baseUrl}#calendario`, { waitUntil: 'networkidle' });
   await page.waitForSelector('.mes');
   await page.screenshot({ path: join(outDir, 'desktop-calendario.png') });
+  await page.locator('button[data-modo="semana"]').click();
+  await page.waitForSelector('.semana');
+  await page.locator('button[data-modo="ano"]').click();
+  await page.waitForSelector('.cal-ano-grelha');
+  await page.screenshot({ path: join(outDir, 'desktop-calendario-ano.png') });
+
+  // Separador de tipo: ordenação clicável e filtro Por preparar
+  await page.goto(`${baseUrl}#clinica`, { waitUntil: 'networkidle' });
+  await page.locator('button[data-ordenar="titulo"]').click();
+  await page.locator('button[data-toggle-por-preparar]').click();
+  await page.locator('button[data-toggle-por-preparar]').click();
+
+  // Diálogo Detalhe: abertura e fecho no backdrop
+  await page.locator('tbody tr.clicavel').first().click();
+  await page.waitForSelector('#dialogo[open]');
+  await page.mouse.click(10, 10);
+  await page.waitForSelector('#dialogo:not([open])');
 
   // Pesquisa global insensível a acentos
   await page.keyboard.press('/');
   await page.fill('#paleta-q', 'sessao');
   await page.waitForSelector('.paleta-item');
   await page.keyboard.press('Escape');
+
+  // Modo de edição: activar, edição rápida, desfazer e sair
+  await page.goto(`${baseUrl}#definicoes/ferramentas`, { waitUntil: 'networkidle' });
+  await page.locator('#btn-modo-edicao').click();
+  await page.waitForSelector('body.edicao');
+  await page.goto(`${baseUrl}#clinica`, { waitUntil: 'networkidle' });
+  await page.locator('[data-edicao-rapida]').first().click();
+  await page.waitForSelector('[data-form-rapido]');
+  await page.fill('[data-form-rapido] input[name="titulo"]', 'Teste E2E');
+  await page.locator('[data-form-rapido] button.btn-primario').click();
+  await page.waitForSelector('#faixa-rascunho:not([hidden])');
+  await page.locator('[data-desfazer]').first().click();
+  await page.goto(`${baseUrl}#definicoes/ferramentas`, { waitUntil: 'networkidle' });
+  await page.locator('#btn-modo-edicao').click();
+  await page.waitForSelector('body:not(.edicao)');
 
   // Arquivo, Estatísticas, Kiosk
   await page.goto(`${baseUrl}#arquivo`, { waitUntil: 'networkidle' });

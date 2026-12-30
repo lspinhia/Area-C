@@ -5,19 +5,19 @@ import {
   detetarNomesSemelhantes, unificarNomeParticipante, formatarResumoSemana, formatarPedidoTema,
   correspondePesquisa, normalizarPesquisa, sessoesDoParticipante, migrarParaV2, reunirDadosV2,
   normalizarCoi, COI_CAMPOS, formatarUrlReferencia, verificarDadosDoentes, bloqueiosNaData,
-  slugMembro,
+  slugMembro, slugSector, gerarDatasSerie, urlPedidoTemaMailto, formatarProgramaMarkdown,
 } from './regras.js';
 import { tituloEvento, urlGoogleCalendar, urlOutlookCalendar } from './ics.js';
 import { icone } from './icons.js';
 import {
   BASE_PUBLICA, URL_PUBLICADOS, CHAVE_RASCUNHO, CHAVE_EDICAO, CHAVE_BASE, CHAVE_GITHUB,
-  CHAVE_MEU_SECTOR, CHAVE_UPDATE_IGNORADA, CHAVE_HERO_COMPACTO, CHAVE_TEMA, CHAVE_ESQUEMA,
+  CHAVE_MEU_SECTOR, CHAVE_MEU_PERFIL, CHAVE_UPDATE_IGNORADA, CHAVE_HERO_COMPACTO, CHAVE_TEMA, CHAVE_ESQUEMA,
   CHAVE_FONTE, CHAVE_TOKEN_SESSAO, CHAVE_CACHE_PUBLICADOS, CHAVE_UNDO, CHAVE_ULTIMA_VERSAO_VISTA,
   TIPOS_SESSAO, SEPARADORES, DEF_SUBS,
   appState, vista, $, main, dialogo, hojeIso, esc, ligacaoSegura, fmtCurta, fmtLonga, nomeMes,
   anos, anoPorDefeito, feriadosMapa, limparCacheFeriados, haRascunho, guardar, desfazerUltima,
   actualizarFaixa, oradoresTexto, respTexto, estiloResp, cor, etiquetaEstado, etiquetaProntidao,
-  formatarAnuncio, linkEvento, urlManual, itemLista, unicosOrdenados, htmlDatalist, descarregar,
+  formatarAnuncio, linkEvento, urlManual, itemLista, unicosOrdenados, equipaActiva, htmlDatalist, descarregar,
   exportarIcs, eventosFiltrados, abrirDialogo, confirmarDialogo, avisar, copiarTexto, garantirConfiguracao, registarRender,
   TEMAS, ESQUEMAS, FONTES, aparencia, modoEfectivo, aplicarAparencia, fonteInstalada, guardarOpcao,
   inicioFimSemanaActual,
@@ -33,17 +33,19 @@ import {
 } from './views.js';
 
 // Versão da aplicação (SemVer; tem de coincidir com VERSAO em sw.js e manifestos Tauri).
-const VERSAO_APP = '2.1.1';
+const VERSAO_APP = '2.2.0';
 const DATA_VERSAO = '2026-12-30';
 
 const NOVIDADES_VERSAO = [
-  'Novo tema Intermédio: fundo escuro suave (adaptado ao esquema de cores) com cartões e caixas claros.',
-  'Selector rápido de tema com ícone directamente na barra superior, ao lado de «Modo Ecrã».',
-  'Acesso directo a «Acerca e Manual» através do ícone «?» bem visível ao lado das Definições, com ligação destacada para o Manual em PDF.',
-  'Definições reorganizadas em 4 abas (Aparência, O meu sector, Calendários .ics e Dados e ferramentas), eliminando a aba Geral.',
-  'Separador seleccionado destacado a negrito e em MAIÚSCULAS (incluindo sub-abas e navegação móvel).',
-  'Título da barra superior e ecrã de sala actualizados com «Área C» em primeiro lugar.',
-  'Créditos de desenvolvimento («Desenvolvido com o Claude Code e Google Antigravity») no rodapé e no «Acerca».',
+  'Vista Anual (12 meses) interactiva no Calendário, com feriados, bloqueios e pontos coloridos por tipo.',
+  '«O meu perfil» nas Definições (além de «O meu sector»): próxima apresentação/moderação no Início, .ics pessoal e Portefólio PDF num clique.',
+  'Equidade da equipa nas Estatísticas: membros activos ordenados de menor para maior carga para distribuir convites de forma justa.',
+  'Filtro rápido «Por preparar» nas abas de tipo e atalho clicável no indicador do Início.',
+  'Ordenação clicável nas tabelas (Data, Tema, Orador, Sector/Área e Estado) e exportação do programa em Markdown para actas.',
+  'Criação em série (semanal/quinzenal) no formulário de nova actividade, saltando feriados e pausas automaticamente.',
+  'Total de horas formativas no Portefólio de Internato (PDF) e separação rigorosa dos 13 domínios curriculares de Medicina Interna.',
+  'Botão «Pedir por email» (mailto:) no detalhe da sessão, edição completa de membros (incl. estado activo/inactivo) e confirmação ao eliminar.',
+  'Correcções de auditoria: scripts Node v2 unificados, cache offline dinâmica de anos/*.json, verificação anti-PII reforçada (URLs, fixos e email), fecho de diálogos no backdrop e Node 24 em todo o CI.',
 ];
 
 function mostrarNovidades() {
@@ -164,7 +166,7 @@ function mostrarDetalhe(id) {
     ${appState.edicao ? `<div class="estado-rapido" role="group" aria-label="Alterar estado rapidamente"><span>Estado:</span>${Object.entries(ESTADOS).map(([k, v]) => `<button type="button" class="btn" data-estado-rapido="${k}" data-ev-id="${esc(e.id)}" aria-pressed="${e.estado === k}">${v}</button>`).join('')}</div>` : ''}
     <div class="accoes">
       <button class="btn" data-anuncio="${esc(e.id)}">${icone('message-circle', 14)}Copiar anúncio</button>
-      ${mostrarPedido ? `<button class="btn" data-pedir-tema="${esc(e.id)}">${icone('mail', 14)}Pedir tema</button>` : ''}
+      ${mostrarPedido ? `<button class="btn" data-pedir-tema="${esc(e.id)}">${icone('mail', 14)}Pedir tema</button><a class="btn" href="${esc(urlPedidoTemaMailto(e, BASE_PUBLICA))}">${icone('external-link', 14)}Pedir por email</a>` : ''}
       <button class="btn" data-qr-ev="${esc(e.id)}">${icone('qr', 14)}QR / Cartaz</button>
       <button class="btn" data-copiar-ev="${esc(e.id)}">${icone('copy', 14)}Ligação</button>
       <button class="btn" data-ics-um="${esc(e.id)}">${icone('calendar', 14)}.ics</button>
@@ -191,7 +193,7 @@ function mostrarEdicaoRapida(id) {
           ? `<label>Área responsável<select name="areaResponsavel"><option value="">— Por indicar —</option>${AREAS.map((a) => `<option ${a === e.areaResponsavel ? 'selected' : ''}>${a}</option>`).join('')}</select></label>`
           : `<label>Local<input name="local" value="${esc(e.local)}"></label>`}
       ${e.tipo !== 'visita' ? `<label class="largo">Orador principal<input name="orador1" list="dl-oradores-rapido" value="${esc(e.oradores?.[0]?.nome || '')}" placeholder="Nome do orador"></label>` : ''}
-      ${htmlDatalist('dl-oradores-rapido', unicosOrdenados([...(appState.dados.equipa || []).map((m) => m.nome), ...appState.dados.eventos.flatMap((x) => (x.oradores || []).map((o) => o.nome))]))}
+      ${htmlDatalist('dl-oradores-rapido', unicosOrdenados([...equipaActiva().map((m) => m.nome), ...appState.dados.eventos.flatMap((x) => (x.oradores || []).map((o) => o.nome))]))}
       <div class="accoes largo">
         <button type="button" class="btn" data-editar="${esc(e.id)}">Formulário completo</button>
         <button type="button" class="btn" data-fechar>Cancelar</button>
@@ -228,11 +230,11 @@ function mostrarFormulario(id, tipoNovo, base) {
     setorResponsavel: '', setorOutro: '', enfermaria: '', responsavel: '', ...(base || {}),
   };
   const dlOradores = unicosOrdenados([
-    ...(appState.dados.equipa || []).map((m) => m.nome),
+    ...equipaActiva().map((m) => m.nome),
     ...appState.dados.eventos.flatMap((x) => (x.oradores || []).map((o) => o.nome)),
   ]);
   const dlModeradores = unicosOrdenados([
-    ...(appState.dados.equipa || []).map((m) => m.nome),
+    ...equipaActiva().map((m) => m.nome),
     ...appState.dados.eventos.map((x) => x.moderador),
   ]);
   const dlPatrocinadores = unicosOrdenados(appState.dados.eventos.map((x) => x.patrocinador));
@@ -295,6 +297,13 @@ function mostrarFormulario(id, tipoNovo, base) {
         <button type="button" class="btn" data-acrescentar="anexo">+ Anexo</button></div>
       <label class="largo">Ligação de avaliação anónima (opcional, ex.: Microsoft/Google Forms)<input type="url" name="feedbackUrl" value="${esc(e.feedbackUrl || '')}" placeholder="https://…"></label>
       <label class="largo">Notas internas / logísticas<textarea name="notas">${esc(e.notas)}</textarea></label>
+      ${!orig ? `<details class="serie-detalhe largo"><summary>Criar em série (múltiplas datas)</summary>
+        <div class="formulario" style="margin-top:8px">
+          <label>Número de ocorrências<input type="number" name="serie-repeticoes" min="1" max="20" value="1"></label>
+          <label>Intervalo<select name="serie-passo"><option value="7">Semanal (7 dias)</option><option value="14">Quinzenal (14 dias)</option></select></label>
+        </div>
+        <p class="vazio" style="margin:6px 0 0;font-size:.82rem">Salta automaticamente feriados obrigatórios e períodos de pausa.</p>
+      </details>` : ''}
       <p class="largo" data-aviso-dia style="margin:0;color:var(--aviso)"></p>
       <div class="accoes largo"><button type="button" class="btn" data-fechar>Cancelar</button><button class="btn btn-primario">Guardar</button></div>
     </form>`);
@@ -431,6 +440,34 @@ async function gravarFormulario(f) {
     if (!trocou && (orig.data !== e.data || orig.tipo !== e.tipo)) registarRemovida(appState.dados.configuracao, orig);
     lista = lista.map((x) => (x.id === idFinal ? { id: idFinal, ...e, criadoEm: orig.criadoEm || agoraIso, actualizadoEm: agoraIso } : x));
   } else {
+    const reps = Math.min(20, Math.max(1, Number(f['serie-repeticoes']?.value) || 1));
+    const passo = Number(f['serie-passo']?.value) || 7;
+    if (reps > 1) {
+      const { datas, avisos } = gerarDatasSerie(e.data, reps, passo, {
+        pausas: appState.dados.configuracao.pausas,
+        feriadosAdicionais: appState.dados.configuracao.feriadosAdicionais,
+        bloqueios: appState.dados.configuracao.bloqueios,
+        setor: e.setorResponsavel || '',
+        area: e.areaResponsavel || '',
+        nomes: (e.oradores || []).map((o) => o.nome),
+      });
+      const criadas = [];
+      let ignoradas = 0;
+      for (let i = 0; i < datas.length; i++) {
+        const dt = datas[i];
+        const cand = { ...e, data: dt };
+        if (conflitoMesmoDia(lista, cand)) {
+          ignoradas++;
+          continue;
+        }
+        const novoId = `${e.tipo}-${dt}-${Date.now().toString(36)}-${i}`;
+        const reg = { id: novoId, ...cand, criadoEm: agoraIso, actualizadoEm: agoraIso };
+        lista = [...lista, reg];
+        criadas.push(reg);
+      }
+      dialogo.close();
+      return guardar(lista, `${criadas.length} actividade(s) criada(s) em série${ignoradas ? ` (${ignoradas} ignorada(s) por conflito)` : ''}${avisos.length ? ` · ${avisos.length} aviso(s)` : ''}.`);
+    }
     idFinal = `${e.tipo}-${e.data}-${Date.now().toString(36)}`;
     lista = [...lista, { id: idFinal, ...e, criadoEm: agoraIso, actualizadoEm: agoraIso }];
   }
@@ -527,7 +564,7 @@ function abrirEquipaEDuplicados() {
     <p style="color:var(--suave);margin-top:0">Cada membro tem um identificador fixo (v2) e preenche automaticamente o grau no formulário e na edição rápida.</p>
     <h4>Membros (${equipa.length})</h4>
     <ul class="lista" style="max-height:180px;overflow-y:auto">
-      ${equipa.map((m, i) => `<li style="display:flex;align-items:center;gap:8px;padding:6px 0"><span><b>${esc(m.nome)}</b>${m.grau ? ` <span class="etiqueta">${esc(m.grau)}</span>` : ''}${m.anoInternato ? ` <span class="etiqueta">${esc(m.anoInternato)}</span>` : ''}${m.setor ? ` <small class="vazio" style="font-style:normal">· ${esc(m.setor)}</small>` : ''}</span><span style="flex:1"></span><button type="button" class="btn btn-perigo btn-mini" data-remover-membro="${i}">✕</button></li>`).join('') || '<li class="vazio">Nenhum membro registado.</li>'}
+      ${equipa.map((m, i) => `<li class="${m.activo === false ? 'membro-inactivo' : ''}" style="display:flex;align-items:center;gap:8px;padding:6px 0"><span><b>${esc(m.nome)}</b>${m.grau ? ` <span class="etiqueta">${esc(m.grau)}</span>` : ''}${m.anoInternato ? ` <span class="etiqueta">${esc(m.anoInternato)}</span>` : ''}${m.activo === false ? ' <span class="etiqueta">Inactivo</span>' : ''}${m.setor ? ` <small class="vazio" style="font-style:normal">· ${esc(m.setor)}</small>` : ''}</span><span style="flex:1"></span><button type="button" class="btn btn-mini" data-editar-membro="${i}" aria-label="Editar membro">${icone('edit', 13)}</button><button type="button" class="btn btn-perigo btn-mini" data-remover-membro="${i}" aria-label="Remover membro">✕</button></li>`).join('') || '<li class="vazio">Nenhum membro registado.</li>'}
     </ul>
     <form class="barra" data-form-membro style="margin-top:8px">
       <input name="nome" placeholder="Nome completo" required style="flex:1;min-width:140px">
@@ -548,6 +585,72 @@ function abrirEquipaEDuplicados() {
         </form>`).join('')
       : '<p class="vazio">Sem nomes duplicados ou semelhantes detectados.</p>'}
     <div class="accoes"><button type="button" class="btn" data-fechar>Fechar</button></div>`);
+}
+
+function abrirEditarMembro(idx) {
+  const m = (appState.dados.equipa || [])[idx];
+  if (!m) return;
+  const anosInt = ['IFG', '1.º ano IFE', '2.º ano IFE', '3.º ano IFE', '4.º ano IFE', '5.º ano IFE'];
+  abrirDialogo(`
+    <button class="btn fechar" data-fechar aria-label="Fechar">${icone('x', 16)}</button>
+    <h2 id="dialogo-titulo">Editar membro da equipa</h2>
+    <form class="formulario" data-form-editar-membro="${idx}">
+      <label class="largo">Nome completo<input name="nome" value="${esc(m.nome)}" required></label>
+      <label>Grau<select name="grau"><option value="">—</option>${GRAUS.map((g) => `<option ${g === m.grau ? 'selected' : ''}>${g}</option>`).join('')}</select></label>
+      <label>Sector<select name="setor"><option value="">—</option>${SETORES.filter((s) => s !== 'Outro').map((s) => `<option ${s === m.setor ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
+      <label>Ano de internato<select name="anoInternato"><option value="">—</option>${anosInt.map((a) => `<option ${a === m.anoInternato ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
+      <label class="linha" style="align-self:end"><input type="checkbox" name="activo" ${m.activo !== false ? 'checked' : ''}> Membro activo</label>
+      <div class="accoes largo">
+        <button type="button" class="btn" data-abrir-equipa>Voltar</button>
+        <button class="btn btn-primario">Guardar membro</button>
+      </div>
+    </form>`);
+}
+
+function abrirPorPreparar() {
+  const hoje = hojeIso();
+  const alvo = appState.dados.eventos
+    .filter((e) => e.estado !== 'cancelada' && e.estado !== 'realizada' && e.data >= hoje && prontidaoEvento(e).pct < 100)
+    .sort(ordenar);
+  abrirDialogo(`
+    <button class="btn fechar" data-fechar aria-label="Fechar">${icone('x', 16)}</button>
+    <h2 id="dialogo-titulo">Sessões por preparar (${alvo.length})</h2>
+    <p style="color:var(--suave);margin-top:0">Actividades futuras com prontidão inferior a 100% (em falta tema, orador, sector/área, local/ligação ou COI).</p>
+    ${alvo.length ? `<ul class="lista">${alvo.slice(0, 40).map((e) => itemLista(e)).join('')}</ul>` : '<p class="vazio">Todas as sessões futuras estão completamente preparadas.</p>'}
+    <div class="accoes"><button type="button" class="btn" data-fechar>Fechar</button></div>`);
+}
+
+function abrirExportarMarkdown() {
+  let evs = appState.dados.eventos;
+  let titulo = 'Área C — Programa de Actividades';
+  let fich = 'programa-area-c.md';
+  if (vista.sep === 'estatisticas') {
+    evs = evs.filter((e) => e.data.startsWith(String(vista.anoEstat)));
+    titulo = `Área C — Programa de Actividades (${vista.anoEstat})`;
+    fich = `programa-area-c-${vista.anoEstat}.md`;
+  } else if (vista.sep === 'calendario') {
+    const a = vista.calData.getFullYear();
+    if (vista.calModo === 'ano') {
+      evs = eventosFiltrados().filter((e) => e.data.startsWith(`${a}-`));
+      titulo = `Área C — Programa de Actividades (${a})`;
+      fich = `programa-area-c-${a}.md`;
+    } else {
+      const m = `${a}-${pad(vista.calData.getMonth() + 1)}`;
+      evs = eventosFiltrados().filter((e) => e.data.startsWith(m));
+      titulo = `Área C — Programa de ${nomeMes(a, vista.calData.getMonth())} de ${a}`;
+      fich = `programa-area-c-${m}.md`;
+    }
+  }
+  const md = formatarProgramaMarkdown(evs, titulo, BASE_PUBLICA);
+  abrirDialogo(`
+    <button class="btn fechar" data-fechar aria-label="Fechar">${icone('x', 16)}</button>
+    <h2 id="dialogo-titulo">Exportar programa em Markdown</h2>
+    <p style="color:var(--suave);margin-top:0">Pronto para colar em actas do Serviço, emails internos, Notion ou GitHub.</p>
+    <textarea class="md-preview" readonly aria-label="Programa em Markdown">${esc(md)}</textarea>
+    <div class="accoes">
+      <button type="button" class="btn" data-copiar-md>${icone('copy', 14)}Copiar Markdown</button>
+      <button type="button" class="btn btn-primario" data-descarregar-md="${esc(fich)}">${icone('download', 14)}Descarregar .md</button>
+    </div>`);
 }
 
 function abrirAtalhos() {
@@ -572,9 +675,9 @@ function abrirDrillDownEstat(titulo, eventos, meta = null) {
     : '';
   let listaEvs = eventos;
   if (meta?.tipo === 'orador') {
-    const part = sessoesDoParticipante(appState.dados.eventos, meta.valor, vista.anoEstat);
+    const part = sessoesDoParticipante(appState.dados.eventos, meta.valor, vista.anoEstat, appState.dados.equipa);
     listaEvs = part.todas.map((x) => x.evento);
-    sub = `${part.todas.length} participação(ões): ${part.apresentacoes} como orador · ${part.moderacoes} como moderador.`;
+    sub = `${part.todas.length} participação(ões): ${part.apresentacoes} como orador · ${part.moderacoes} como moderador · ${part.horasRealizadas}h real. (${part.horasTotal}h).`;
   }
   abrirDialogo(`
     <button class="btn fechar" data-fechar aria-label="Fechar">${icone('x', 16)}</button>
@@ -735,7 +838,7 @@ async function refrescarDadosKiosk() {
     } else {
       const r = await fetch('data/actividades.json', { cache: 'no-store' });
       if (!r.ok) return;
-      const novos = await r.json();
+      const novos = migrarParaV2(await r.json());
       if (validarDados(novos).length || !novos.eventos.length) return;
       garantirConfiguracao(novos);
       if ((novos.actualizado || '') >= (appState.publicados?.actualizado || '')) {
@@ -804,6 +907,7 @@ function irPara() {
   }
   if (vista.sep === 'edicao' && !appState.edicao) vista.sep = 'inicio';
   vista.estado = vista.pesquisa = vista.tag = '';
+  vista.soPorPreparar = false;
   vista.resp.clear();
   render();
   $(`.separadores a[data-sep="${vista.sep}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -871,9 +975,46 @@ document.addEventListener('click', async (ev) => {
     return copiarTexto(linkEvento(d.copiarEv), 'Ligação directa da sessão copiada.');
   }
   if (d.estadoRapido && d.evId) {
-    const lista = appState.dados.eventos.map((x) => (x.id === d.evId ? { ...x, estado: d.estadoRapido } : x));
+    const agoraIso = new Date().toISOString();
+    const lista = appState.dados.eventos.map((x) => (x.id === d.evId ? { ...x, estado: d.estadoRapido, actualizadoEm: agoraIso } : x));
     guardar(lista, `Estado actualizado para «${ESTADOS[d.estadoRapido]}».`);
     return mostrarDetalhe(d.evId);
+  }
+  if ('togglePorPreparar' in d) {
+    vista.soPorPreparar = !vista.soPorPreparar;
+    return render();
+  }
+  if ('abrirPorPreparar' in d) return abrirPorPreparar();
+  if ('exportarMd' in d) return abrirExportarMarkdown();
+  if ('copiarMd' in d) {
+    const ta = dialogo.querySelector('.md-preview');
+    return copiarTexto(ta?.value || '', 'Programa em Markdown copiado.');
+  }
+  if (d.descarregarMd) {
+    const ta = dialogo.querySelector('.md-preview');
+    return descarregar(d.descarregarMd, ta?.value || '', 'text/markdown;charset=utf-8');
+  }
+  if ('icsPerfil' in d && appState.meuPerfil) {
+    const part = sessoesDoParticipante(appState.dados.eventos, appState.meuPerfil, null, appState.dados.equipa);
+    const slug = slugSector(appState.meuPerfil).toLowerCase() || 'perfil';
+    return exportarIcs(part.todas.map((x) => x.evento), `area-c-${slug}.ics`);
+  }
+  if (d.ordenar) {
+    if (vista.ordenarCol === d.ordenar) vista.ordenarDir = vista.ordenarDir === 'asc' ? 'desc' : 'asc';
+    else { vista.ordenarCol = d.ordenar; vista.ordenarDir = 'asc'; }
+    return render();
+  }
+  if (d.irMes && /^\d{4}-\d{2}$/.test(d.irMes)) {
+    const [a, m] = d.irMes.split('-').map(Number);
+    vista.calData = new Date(a, m - 1, 1, 12);
+    vista.calModo = 'mes';
+    return render();
+  }
+  if (d.diaAno && /^\d{4}-\d{2}-\d{2}$/.test(d.diaAno)) {
+    const evs = eventosFiltrados().filter((e) => e.data === d.diaAno);
+    if (evs.length === 1) return mostrarDetalhe(evs[0].id);
+    if (evs.length > 1) return abrirDrillDownEstat(fmtLonga(d.diaAno), evs);
+    return;
   }
   if ('calMeuSector' in d) {
     vista.calResp = vista.calResp === appState.meuSector ? '' : appState.meuSector;
@@ -890,9 +1031,19 @@ document.addEventListener('click', async (ev) => {
     for (const sel of dialogo.querySelectorAll('[data-form-lote-estados] select')) sel.value = d.loteTodos;
     return;
   }
+  if (d.editarMembro !== undefined) return abrirEditarMembro(Number(d.editarMembro));
   if (d.removerMembro !== undefined) {
+    const idx = Number(d.removerMembro);
+    const m = (appState.dados.equipa || [])[idx];
+    if (!m) return;
+    const ok = await confirmarDialogo(
+      'Remover membro da equipa?',
+      `Remover «${m.nome}» do directório?\n\nAs sessões já registadas mantêm o nome e histórico. Se apenas já não integra a Área C, considere editar o membro e desmarcar «Membro activo».`,
+      { perigo: true, confirmarTexto: 'Remover' },
+    );
+    if (!ok) return;
     const eq = [...(appState.dados.equipa || [])];
-    eq.splice(Number(d.removerMembro), 1);
+    eq.splice(idx, 1);
     appState.dados.equipa = eq;
     guardar(null, 'Membro removido do directório.');
     return abrirEquipaEDuplicados();
@@ -985,7 +1136,13 @@ document.addEventListener('click', async (ev) => {
   if (d.nav !== undefined) {
     const n = Number(d.nav);
     const c = vista.calData;
-    vista.calData = n === 0 ? new Date() : vista.calModo === 'mes' ? new Date(c.getFullYear(), c.getMonth() + n, 1, 12) : somarDias(c, 7 * n);
+    vista.calData = n === 0
+      ? new Date()
+      : vista.calModo === 'ano'
+        ? new Date(c.getFullYear() + n, c.getMonth(), 1, 12)
+        : vista.calModo === 'mes'
+          ? new Date(c.getFullYear(), c.getMonth() + n, 1, 12)
+          : somarDias(c, 7 * n);
     return render();
   }
   if (d.modo) {
@@ -1181,7 +1338,7 @@ document.addEventListener('drop', async (ev) => {
     }
     return;
   }
-  const candidato = { ...orig, data: novaData };
+  const candidato = { ...orig, data: novaData, actualizadoEm: new Date().toISOString() };
   const rep = conflitoMesmoDia(appState.dados.eventos, candidato, id);
   if (rep) return avisar(`Já existe uma actividade desse tipo em ${fmtCurta(novaData)}.`);
   registarRemovida(appState.dados.configuracao, orig);
@@ -1233,10 +1390,17 @@ document.addEventListener('change', (ev) => {
     return render();
   }
   if (t.closest('[data-form-evento]')) return actualizarFormulario();
+  if ('meuPerfil' in t.dataset) {
+    appState.meuPerfil = t.value;
+    guardarOpcao(CHAVE_MEU_PERFIL, appState.meuPerfil);
+    render();
+    avisar(appState.meuPerfil ? `O meu perfil: ${appState.meuPerfil}.` : 'Sem perfil seleccionado.');
+    return;
+  }
   if ('importar' in t.dataset && t.files[0]) {
     t.files[0].text().then((txt) => {
       try {
-        const novo = JSON.parse(txt);
+        const novo = migrarParaV2(JSON.parse(txt));
         const erros = validarDados(novo);
         if (erros.length) throw new Error(`${erros.slice(0, 4).join('; ')}${erros.length > 4 ? ` (e mais ${erros.length - 4})` : ''}`);
         appState.dados = garantirConfiguracao({ configuracao: appState.dados.configuracao, ...novo });
@@ -1294,14 +1458,14 @@ document.addEventListener('click', async (ev) => {
   if (!b) return;
   if (b.hasAttribute('data-copiar-info')) {
     const texto = [...main.querySelectorAll('dl.tecnico dt')].map((dt) => `${dt.textContent}: ${dt.nextElementSibling.textContent}`).join('\n');
-    return copiarTexto(`Actividades Formativas e Científicas\n${texto}`, 'Informação técnica copiada.');
+    return copiarTexto(`Área C — Actividades Formativas e Científicas\n${texto}`, 'Informação técnica copiada.');
   }
   appState.edicao = !appState.edicao;
   try { localStorage.setItem(CHAVE_EDICAO, appState.edicao ? '1' : '0'); } catch { /* ignora */ }
   if (appState.edicao && haRascunho()) {
     try {
       const parsed = JSON.parse(localStorage.getItem(CHAVE_RASCUNHO));
-      if (validarDados(parsed).length === 0) appState.dados = garantirConfiguracao(parsed);
+      if (validarDados(parsed).length === 0) appState.dados = garantirConfiguracao(migrarParaV2(parsed));
       else throw new Error('inválido');
     } catch {
       appState.dados = garantirConfiguracao(structuredClone(appState.publicados));
@@ -1340,7 +1504,11 @@ document.addEventListener('keydown', (ev) => {
       if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
         const n = ev.key === 'ArrowLeft' ? -1 : 1;
         const c = vista.calData;
-        vista.calData = vista.calModo === 'mes' ? new Date(c.getFullYear(), c.getMonth() + n, 1, 12) : somarDias(c, 7 * n);
+        vista.calData = vista.calModo === 'ano'
+          ? new Date(c.getFullYear() + n, c.getMonth(), 1, 12)
+          : vista.calModo === 'mes'
+            ? new Date(c.getFullYear(), c.getMonth() + n, 1, 12)
+            : somarDias(c, 7 * n);
         return render();
       }
       if (ev.key.toLowerCase() === 't') {
@@ -1382,7 +1550,7 @@ document.addEventListener('submit', async (ev) => {
     const id = f.dataset.formRapido;
     const orig = appState.dados.eventos.find((x) => x.id === id);
     if (!orig) return;
-    const upd = { ...orig, titulo: f.titulo.value.trim(), estado: f.estado.value };
+    const upd = { ...orig, titulo: f.titulo.value.trim(), estado: f.estado.value, actualizadoEm: new Date().toISOString() };
     if (orig.tipo === 'clinica' && f.setorResponsavel) {
       upd.setorResponsavel = f.setorResponsavel.value;
       if (upd.setorResponsavel !== 'Outro') upd.setorOutro = '';
@@ -1456,6 +1624,27 @@ document.addEventListener('submit', async (ev) => {
     appState.dados.configuracao.bloqueios.sort((a, b) => a.inicio.localeCompare(b.inicio));
     return guardar(null, 'Bloqueio/congresso acrescentado.');
   }
+  if ('formEditarMembro' in f.dataset) {
+    const idx = Number(f.dataset.formEditarMembro);
+    const eq = [...(appState.dados.equipa || [])];
+    const m = eq[idx];
+    if (!m) return;
+    const nome = f.nome.value.trim();
+    if (!nome) return;
+    eq[idx] = {
+      ...m,
+      nome,
+      grau: f.grau.value,
+      setor: f.setor.value,
+      activo: !!f.activo?.checked,
+    };
+    if (f.anoInternato?.value) eq[idx].anoInternato = f.anoInternato.value;
+    else delete eq[idx].anoInternato;
+    eq.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-PT'));
+    appState.dados.equipa = eq;
+    guardar(null, 'Membro actualizado.');
+    return abrirEquipaEDuplicados();
+  }
   if ('formMembro' in f.dataset) {
     const nome = f.nome.value.trim();
     if (!nome) return;
@@ -1522,7 +1711,7 @@ document.addEventListener('submit', async (ev) => {
     b.disabled = true;
     b.textContent = modo === 'pr' ? 'A criar proposta…' : 'A publicar…';
     try {
-      const res = await publicarGithub(g, nota, { modo });
+      const res = await publicarGithub(g, nota, { modo, versaoApp: VERSAO_APP });
       try {
         sessionStorage.setItem(CHAVE_TOKEN_SESSAO, g.token);
         if (lembrar) localStorage.setItem(CHAVE_GITHUB, JSON.stringify({ repo: g.repo, ramo: g.ramo, caminho: g.caminho, token: g.token }));
@@ -1638,7 +1827,7 @@ async function actualizarOnline() {
     const r = await fetch(`${URL_PUBLICADOS}?_=${Date.now()}`, { cache: 'no-store', signal: ctl.signal });
     clearTimeout(t);
     if (!r.ok) return;
-    const novos = await r.json();
+    const novos = migrarParaV2(await r.json());
     if (validarDados(novos).length || !novos.eventos.length) return;
     if ((novos.actualizado || '') < (appState.publicados.actualizado || '')) return;
     try { localStorage.setItem(CHAVE_CACHE_PUBLICADOS, JSON.stringify(novos)); } catch { /* ignora */ }

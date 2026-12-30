@@ -59,8 +59,9 @@ function validarConfigGithub(g) {
   };
 }
 
-function formatarNotaPr(base, actual, nota) {
+function formatarNotaPr(base, actual, nota, versaoApp = '') {
   const diff = resumoAlteracoes(base, actual);
+  const tagV = versaoApp ? ` (v${versaoApp})` : '';
   const linhas = [
     nota ? nota : 'Proposta de actualização das actividades da Área C.',
     '',
@@ -71,12 +72,12 @@ function formatarNotaPr(base, actual, nota) {
     diff.configAlterada ? '- Configuração actualizada' : null,
     diff.equipaAlterada ? '- Directório de equipa actualizado' : null,
     '',
-    '> Submetido automaticamente pela aplicação Actividades Formativas e Científicas (v2.0.0). Sem dados clínicos de doentes.',
+    `> Submetido automaticamente pela aplicação Área C — Actividades Formativas e Científicas${tagV}. Sem dados clínicos de doentes.`,
   ];
   return linhas.filter((l) => l !== null).join('\n');
 }
 
-export async function publicarGithub(g, notaCommit = '', { modo = 'direto' } = {}) {
+export async function publicarGithub(g, notaCommit = '', { modo = 'direto', versaoApp = '' } = {}) {
   const { repo, ramo, dir, caminhoEnc, token } = validarConfigGithub(g);
   if (!token) throw new Error('Indique o token de acesso pessoal.');
   const cab = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
@@ -150,9 +151,20 @@ export async function publicarGithub(g, notaCommit = '', { modo = 'direto' } = {
     if (!ok) throw new Error('Publicação cancelada para revisão de privacidade.');
   }
 
+  // Ler index.json remoto para limpar ficheiros anos/YYYY.json que deixaram de existir
+  const prefixo = dir ? `${dir}/` : '';
+  const indexEnc = `${prefixo}index.json`.split('/').map(encodeURIComponent).join('/');
+  let anosRemotos = [];
+  try {
+    const rIdx = await fetch(`https://api.github.com/repos/${repo}/contents/${indexEnc}?ref=${encodeURIComponent(ramo)}`, { headers: cab, cache: 'no-store' });
+    if (rIdx.ok) {
+      const idxJson = descodificarConteudoBase64((await rIdx.json()).content);
+      anosRemotos = Object.keys(idxJson?.ficheiros?.anos || {});
+    }
+  } catch { /* ignora se ainda não existir index.json */ }
+
   dadosProntos.actualizado = new Date().toISOString();
   const part = particionarDadosV2(dadosProntos);
-  const prefixo = dir ? `${dir}/` : '';
   const ficheiros = [
     [`${prefixo}index.json`, JSON.stringify(part.index, null, 2) + '\n'],
     [`${prefixo}config.json`, JSON.stringify(part.config, null, 2) + '\n'],
@@ -170,6 +182,11 @@ export async function publicarGithub(g, notaCommit = '', { modo = 'direto' } = {
       body: JSON.stringify({ content: codificarConteudoBase64(conteudo), encoding: 'base64' }),
     });
     treeEntries.push({ path: p, mode: '100644', type: 'blob', sha: blob.sha });
+  }
+  for (const anoRem of anosRemotos) {
+    if (/^\d{4}$/.test(anoRem) && !part.anos.has(anoRem)) {
+      treeEntries.push({ path: `${prefixo}anos/${anoRem}.json`, mode: '100644', type: 'blob', sha: null });
+    }
   }
   const newTree = await ghJson('git/trees', {
     method: 'POST',
@@ -192,7 +209,7 @@ export async function publicarGithub(g, notaCommit = '', { modo = 'direto' } = {
       method: 'POST',
       body: JSON.stringify({
         title: msg,
-        body: formatarNotaPr(base || appState.publicados, dadosProntos, notaCommit),
+        body: formatarNotaPr(base || appState.publicados, dadosProntos, notaCommit, versaoApp),
         head: branch,
         base: ramo,
       }),

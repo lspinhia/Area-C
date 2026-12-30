@@ -1,7 +1,9 @@
 // Testes das regras: node --test ferramentas/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   feriados, gerarAno, moverExterna, conflitoMesmoDia, duplicadas, idLivre, registarRemovida,
   pascoa, iso, urlSegura, validarDados, fundirDados, resumoAlteracoes, sessoesDoParticipante,
@@ -9,8 +11,10 @@ import {
   unificarNomeParticipante, filtrarEventosSector, diferencasEvento,
   formatarResumoSemana, formatarPedidoTema, slugSector, correspondePesquisa, dataIsoValida, horaValida,
   migrarParaV2, particionarDadosV2, reunirDadosV2, verificarDadosDoentes, coberturaCurricular,
-  normalizarCoi, formatarUrlReferencia,
+  normalizarCoi, formatarUrlReferencia, equidadeEquipa, gerarDatasSerie,
+  urlPedidoTemaMailto, formatarProgramaMarkdown,
 } from '../actividades/js/regras.js';
+import { carregarDadosV2, gravarDadosV2 } from './ler-dados.mjs';
 import { gerarIcs, urlGoogleCalendar, urlOutlookCalendar } from '../actividades/js/ics.js';
 import { qrMatriz, qrSvg } from '../actividades/js/qr.js';
 
@@ -486,4 +490,76 @@ test('COI checklist, referências DOI/PMID, cobertura curricular e deep links de
   const oUrl = urlOutlookCalendar({ id: 'g1', tipo: 'clinica', data: '2027-02-02', inicio: '12:00', fim: '13:00', titulo: 'Teste', local: 'Anfiteatro', estado: 'planeada' });
   assert.ok(gUrl.startsWith('https://calendar.google.com/calendar/render?') && gUrl.includes('20270202T120000'));
   assert.ok(oUrl.startsWith('https://outlook.live.com/calendar/0/action/compose?') && oUrl.includes('2027-02-02T12%3A00%3A00'));
+});
+
+test('verificarDadosDoentes v2.2 detecta URLs com processo, telefone fixo, email e iniciais minúsculas', () => {
+  assert.ok(verificarDadosDoentes({ ligacao: 'https://exemplo.pt/caso?processo=123456' }).some((a) => a.motivo.includes('processo')));
+  assert.ok(verificarDadosDoentes('Ligar para 217805000').some((a) => a.motivo.includes('fixo')));
+  assert.ok(verificarDadosDoentes('Enviar para ana.silva@exemplo.pt').some((a) => a.motivo.includes('email')));
+  assert.ok(verificarDadosDoentes('Caso da doente a. b.').some((a) => a.motivo.includes('Iniciais')));
+  assert.equal(verificarDadosDoentes({ ligacao: 'mailto:coord@exemplo.pt' }).length, 0);
+});
+
+test('sessoesDoParticipante separa domínios MI de formatos e calcula horas formativas', () => {
+  const eq = [{ id: 'm-ana', nome: 'Ana Teste', grau: 'Especialista', setor: '1-D', activo: true }];
+  const evs = [
+    { id: 's1', tipo: 'clinica', data: '2027-01-19', inicio: '12:00', fim: '13:30', estado: 'realizada', oradores: [{ nome: 'Ana Teste', membroId: 'm-ana' }], tags: ['Cardiologia', 'Journal Club'] },
+    { id: 's2', tipo: 'clinica', data: '2027-01-26', inicio: '12:00', fim: '13:00', estado: 'planeada', moderador: 'Ana Teste', moderadorId: 'm-ana', tags: ['Guidelines'] },
+  ];
+  const r = sessoesDoParticipante(evs, 'm-ana', 2027, eq);
+  assert.equal(r.dominios.length, 1);
+  assert.equal(r.dominios[0].tag, 'Cardiologia');
+  assert.equal(r.etiquetasFormato.length, 2);
+  assert.equal(r.horasRealizadas, 1.5);
+  assert.equal(r.horasTotal, 2.5);
+});
+
+test('equidadeEquipa, gerarDatasSerie, mailto e exportação Markdown', () => {
+  const eq = [
+    { id: 'm-1', nome: 'Ana', activo: true },
+    { id: 'm-2', nome: 'Bruno', activo: true },
+    { id: 'm-3', nome: 'Carlos', activo: false },
+  ];
+  const evs = [
+    { id: 'e1', tipo: 'clinica', data: '2027-01-19', inicio: '12:00', fim: '13:00', estado: 'realizada', oradores: [{ nome: 'Ana', membroId: 'm-1' }] },
+  ];
+  const resEq = equidadeEquipa(evs, eq, 2027);
+  assert.equal(resEq.lista.length, 2, 'exclui membro inactivo');
+  assert.equal(resEq.lista[0].nome, 'Bruno', 'menor carga primeiro');
+  assert.equal(resEq.semParticipacao, 1);
+
+  const serie = gerarDatasSerie('2027-04-23', 3, 7, { pausas: [{ inicio: '2027-04-29', fim: '2027-05-02', nome: 'Pausa' }] });
+  assert.equal(serie.datas.length, 3);
+  assert.ok(!serie.datas.includes('2027-04-30'), 'salta data em pausa');
+
+  const mailto = urlPedidoTemaMailto(evs[0]);
+  assert.ok(mailto.startsWith('mailto:?subject=') && mailto.includes('body='));
+
+  const md = formatarProgramaMarkdown(evs, 'Teste MD');
+  assert.ok(md.includes('# Teste MD') && md.includes('| 2027-01-19 |'));
+});
+
+test('carregarDadosV2 e gravarDadosV2 particionam e removem anos obsoletos', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'areac-v2-'));
+  try {
+    const d1 = {
+      versao: 2,
+      eventos: [
+        { id: 'c-2027', tipo: 'clinica', data: '2027-01-19', inicio: '12:00', fim: '13:00', estado: 'planeada', oradores: [], anexos: [] },
+        { id: 'c-2028', tipo: 'clinica', data: '2028-01-18', inicio: '12:00', fim: '13:00', estado: 'planeada', oradores: [], anexos: [] },
+      ],
+      configuracao: {},
+      equipa: [],
+    };
+    gravarDadosV2(tmp, d1);
+    assert.ok(existsSync(join(tmp, 'anos', '2027.json')));
+    assert.ok(existsSync(join(tmp, 'anos', '2028.json')));
+    const lido1 = carregarDadosV2(tmp);
+    assert.equal(lido1.eventos.length, 2);
+    gravarDadosV2(tmp, { ...lido1, eventos: lido1.eventos.filter((e) => e.id !== 'c-2028') });
+    assert.ok(existsSync(join(tmp, 'anos', '2027.json')));
+    assert.equal(existsSync(join(tmp, 'anos', '2028.json')), false, 'remove ficheiro de ano obsoleto');
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });

@@ -15,6 +15,7 @@ export const CHAVE_BASE = 'actividades-rascunho-base';
 export const CHAVE_GITHUB = 'actividades-github';
 export const CHAVE_TOKEN_SESSAO = 'actividades-token-sessao';
 export const CHAVE_MEU_SECTOR = 'actividades-meu-sector';
+export const CHAVE_MEU_PERFIL = 'actividades-meu-perfil';
 export const CHAVE_UPDATE_IGNORADA = 'actividades-update-ignorada';
 export const CHAVE_UNDO = 'actividades-undo';
 export const CHAVE_HERO_COMPACTO = 'actividades-hero-compacto';
@@ -52,6 +53,7 @@ export const appState = {
   publicados: null,
   edicao: (() => { try { return localStorage.getItem(CHAVE_EDICAO) === '1'; } catch { return false; } })(),
   meuSector: (() => { try { return localStorage.getItem(CHAVE_MEU_SECTOR) || ''; } catch { return ''; } })(),
+  meuPerfil: (() => { try { return localStorage.getItem(CHAVE_MEU_PERFIL) || ''; } catch { return ''; } })(),
   heroCompacto: (() => { try { return localStorage.getItem(CHAVE_HERO_COMPACTO) === '1'; } catch { return false; } })(),
   pilhaDesfazer: carregarPilhaDesfazer(),
   cacheFeriados: null,
@@ -73,6 +75,9 @@ export const vista = {
   estado: '',
   tag: '',
   pesquisa: '',
+  soPorPreparar: false,
+  ordenarCol: 'data',
+  ordenarDir: 'asc',
   anoEstat: null,
   sub: '',
   arquivoQ: '',
@@ -186,10 +191,27 @@ export function garantirConfiguracao(dados) {
   return dados;
 }
 
+let ultimoFocoDialogo = null;
 export function abrirDialogo(html, classe = '') {
+  if (!dialogo.open) ultimoFocoDialogo = document.activeElement;
   dialogo.className = classe;
   $('.dialogo-corpo', dialogo).innerHTML = html;
   if (!dialogo.open) dialogo.showModal();
+}
+if (dialogo) {
+  dialogo.addEventListener('close', () => {
+    const alvo = ultimoFocoDialogo;
+    ultimoFocoDialogo = null;
+    if (alvo && typeof alvo.focus === 'function' && document.contains(alvo)) {
+      alvo.focus();
+    }
+  });
+  dialogo.addEventListener('click', (ev) => {
+    // Fecha diálogos só de leitura ao clicar no backdrop (fora do cartão).
+    if (ev.target === dialogo && !dialogo.querySelector('form, [data-conf-ok]')) {
+      dialogo.close();
+    }
+  });
 }
 
 export function confirmarDialogo(titulo, mensagem, { perigo = false, confirmarTexto = 'Confirmar', cancelarTexto = 'Cancelar' } = {}) {
@@ -403,9 +425,9 @@ export function itemLista(e, mostrarData = true) {
   </button></li>`;
 }
 
-export function unicosOrdenados(valores) {
-  return [...new Set(valores.map((v) => String(v || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
-}
+export const unicosOrdenados = (valores) =>
+  [...new Set(valores.map((v) => String(v || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-PT'));
+export const equipaActiva = () => (appState.dados?.equipa || []).filter((m) => m && m.activo !== false);
 export function htmlDatalist(id, valores) {
   return `<datalist id="${id}">${valores.map((v) => `<option value="${esc(v)}">`).join('')}</datalist>`;
 }

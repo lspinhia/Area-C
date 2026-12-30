@@ -32,9 +32,9 @@ js = `document.head.insertAdjacentHTML('beforeend', '<link rel="icon" href="' + 
 new vm.Script(js, { filename: 'actividades-bundle.js' });
 const css = trocarImagens(ler('css/estilos.css'));
 
-// 3. Dados embutidos (esquema v2) e HTML
-import { migrarParaV2 } from '../actividades/js/regras.js';
-const dados = migrarParaV2(JSON.parse(ler('data/actividades.json')));
+// 3. Dados embutidos (esquema v2 particionado) e HTML
+import { carregarDadosV2 } from './ler-dados.mjs';
+const dados = carregarDadosV2(join(raiz, 'data'));
 const json = JSON.stringify(dados).replace(/</g, '\\u003c');
 let html = ler('index.html');
 html = html

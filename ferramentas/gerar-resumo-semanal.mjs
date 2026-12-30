@@ -1,23 +1,15 @@
 // Gera o resumo semanal em Markdown e a lista de alertas de preparação (T-14 dias).
 // Uso: node ferramentas/gerar-resumo-semanal.mjs [caminho-saida.md]
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  TIPOS, responsavel, iso, somarDias, ordenar, prontidaoEvento, formatarResumoSemana, reunirDadosV2, migrarParaV2,
+  TIPOS, responsavel, iso, somarDias, ordenar, prontidaoEvento, formatarResumoSemana,
 } from '../actividades/js/regras.js';
+import { carregarDadosV2 } from './ler-dados.mjs';
 
 const dirData = join(dirname(fileURLToPath(import.meta.url)), '..', 'actividades', 'data');
-let dados;
-if (existsSync(join(dirData, 'index.json'))) {
-  const index = JSON.parse(readFileSync(join(dirData, 'index.json'), 'utf8'));
-  const config = JSON.parse(readFileSync(join(dirData, index.ficheiros.config), 'utf8'));
-  const equipa = JSON.parse(readFileSync(join(dirData, index.ficheiros.equipa), 'utf8'));
-  const anosLista = Object.values(index.ficheiros.anos || {}).map((p) => JSON.parse(readFileSync(join(dirData, p), 'utf8')));
-  dados = reunirDadosV2({ index, config, equipa, anosLista });
-} else {
-  dados = migrarParaV2(JSON.parse(readFileSync(join(dirData, 'actividades.json'), 'utf8')));
-}
+const dados = carregarDadosV2(dirData);
 
 const hoje = new Date();
 hoje.setHours(12, 0, 0, 0);

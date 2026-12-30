@@ -152,13 +152,18 @@ export function formatarUrlReferencia(ref) {
 }
 
 // --- Alerta preventivo anti-dados de doentes (zero-PII guardrail) -----------
-const PADROES_DADOS_DOENTES = [
-  ['Número de SNS / utente', /\b(?:sns|n\.?º?\s*utente|utente)\s*[:#-]?\s*\d{9}\b/i],
-  ['Número de processo / episódio', /\b(?:proc(?:esso)?|nhc|epis[oó]dio|nid)\s*[:#.-]?\s*\d{5,}\b/i],
-  ['NIF / CC / BI', /\b(?:nif|cc|b\.?i\.?)\s*[:#-]?\s*\d{8,9}\b/i],
+const PADROES_URL_DOENTES = [
+  ['Número de SNS / utente', /\b(?:sns|n\.?º?\s*utente|utente)\s*[:#=-]?\s*\d{9}\b/i],
+  ['Número de processo / episódio', /\b(?:proc(?:esso)?|nhc|epis[oó]dio|nid)\s*[:#.=-]?\s*\d{5,}\b/i],
+  ['NIF / CC / BI', /\b(?:nif|cc|b\.?i\.?)\s*[:#=-]?\s*\d{8,9}\b/i],
   ['Data de nascimento explícita', /\b(?:nasc(?:id[oa]|imento)?|d\.?n\.?)\s*[:.-]?\s*\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}\b/i],
   ['Contacto telefónico móvel', /\b(?:\+351\s*)?9[1236]\d[\s-]?\d{3}[\s-]?\d{3}\b/],
-  ['Iniciais associadas a doente', /\b(?:doente|sr\.?a?)\s+[A-ZÁÉÍÓÚÀÂÃÊÔÕÇ]\.\s*[A-ZÁÉÍÓÚÀÂÃÊÔÕÇ]\./],
+  ['Contacto telefónico fixo', /\b(?:\+351\s*)?2\d{2}[\s-]?\d{3}[\s-]?\d{3}\b/],
+  ['Iniciais associadas a doente', /\b(?:doente|sr\.?a?)\s+[a-záéíóúàâãêôõç]\.\s*[a-záéíóúàâãêôõç]\./i],
+];
+const PADROES_DADOS_DOENTES = [
+  ...PADROES_URL_DOENTES,
+  ['Endereço de email pessoal', /\b[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}\b/i],
 ];
 
 export function verificarDadosDoentes(alvo) {
@@ -175,22 +180,33 @@ export function verificarDadosDoentes(alvo) {
           ...(Array.isArray(alvo.referencias) ? alvo.referencias.map((r) => r?.titulo) : []),
         ]
       : [];
+  const urls = alvo && typeof alvo === 'object'
+    ? [
+        alvo.ligacao,
+        ...(Array.isArray(alvo.anexos) ? alvo.anexos.map((a) => a?.url) : []),
+        ...(Array.isArray(alvo.referencias) ? alvo.referencias.map((r) => r?.url) : []),
+      ]
+    : [];
   const achados = [];
   const vistos = new Set();
-  for (const t of textos) {
-    const s = String(t || '');
-    if (!s) continue;
-    for (const [motivo, re] of PADROES_DADOS_DOENTES) {
-      const m = s.match(re);
-      if (m) {
-        const chave = `${motivo}|${m[0]}`;
-        if (!vistos.has(chave)) {
-          vistos.add(chave);
-          achados.push({ motivo, trecho: m[0] });
+  const testar = (lista, padroes) => {
+    for (const t of lista) {
+      const s = String(t || '');
+      if (!s) continue;
+      for (const [motivo, re] of padroes) {
+        const m = s.match(re);
+        if (m) {
+          const chave = `${motivo}|${m[0]}`;
+          if (!vistos.has(chave)) {
+            vistos.add(chave);
+            achados.push({ motivo, trecho: m[0] });
+          }
         }
       }
     }
-  }
+  };
+  testar(textos, PADROES_DADOS_DOENTES);
+  testar(urls, PADROES_URL_DOENTES);
   return achados;
 }
 
@@ -798,8 +814,16 @@ export function correspondePesquisa(e, q) {
   return normQ.split(/\s+/).every((tok) => alvo.includes(tok));
 }
 
+export function duracaoEventoHoras(e) {
+  if (!horaValida(e?.inicio) || !horaValida(e?.fim) || e.fim <= e.inicio) return 0;
+  const [hi, mi] = e.inicio.split(':').map(Number);
+  const [hf, mf] = e.fim.split(':').map(Number);
+  return Math.max(0, (hf * 60 + mf - (hi * 60 + mi)) / 60);
+}
+
 // Reúne todas as sessões não canceladas em que um participante esteve como orador ou moderador.
 // Suporta correspondência por id estável de equipa (membroId / moderadorId) ou por nome normalizado.
+// Separa os 13 domínios curriculares de MI das etiquetas de formato e calcula horas formativas.
 export function sessoesDoParticipante(eventos, nome, ano = null, equipa = []) {
   const alvoNorm = normalizarNome(nome);
   const membro = (equipa || []).find((m) => m.id === nome || normalizarNome(m.nome) === alvoNorm);
@@ -809,10 +833,14 @@ export function sessoesDoParticipante(eventos, nome, ano = null, equipa = []) {
     if (alvoId && idEv && idEv === alvoId) return true;
     return !!nomeFinalNorm && normalizarNome(nomeEv) === nomeFinalNorm;
   };
+  const setDominios = new Set(DOMINIOS_CURRICULARES);
   const todas = [];
-  const domSet = new Map();
+  const domMap = new Map();
+  const fmtMap = new Map();
   let apresentacoes = 0;
   let moderacoes = 0;
+  let horasTotal = 0;
+  let horasRealizadas = 0;
   let grau = membro?.grau || '';
   for (const e of (eventos || []).slice().sort(ordenar)) {
     if (e.estado === 'cancelada') continue;
@@ -830,11 +858,87 @@ export function sessoesDoParticipante(eventos, nome, ano = null, equipa = []) {
       papeis.push('Moderador');
       moderacoes++;
     }
-    for (const tg of e.tags || []) if (tg) domSet.set(tg, (domSet.get(tg) || 0) + 1);
+    const h = duracaoEventoHoras(e);
+    horasTotal += h;
+    if (e.estado === 'realizada') horasRealizadas += h;
+    for (const tg of e.tags || []) {
+      if (!tg) continue;
+      if (setDominios.has(tg)) domMap.set(tg, (domMap.get(tg) || 0) + 1);
+      else fmtMap.set(tg, (fmtMap.get(tg) || 0) + 1);
+    }
     todas.push({ evento: e, papeis });
   }
-  const dominios = [...domSet.entries()].sort((a, b) => b[1] - a[1]).map(([tag, count]) => ({ tag, count }));
-  return { todas, apresentacoes, moderacoes, grau, membro: membro || null, dominios };
+  const dominios = [...domMap.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-PT')).map(([tag, count]) => ({ tag, count }));
+  const etiquetasFormato = [...fmtMap.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-PT')).map(([tag, count]) => ({ tag, count }));
+  return {
+    todas,
+    apresentacoes,
+    moderacoes,
+    grau,
+    membro: membro || null,
+    dominios,
+    etiquetasFormato,
+    horasTotal: Math.round(horasTotal * 10) / 10,
+    horasRealizadas: Math.round(horasRealizadas * 10) / 10,
+  };
+}
+
+// Equidade de participações por membro activo da equipa (para distribuição justa de convites).
+export function equidadeEquipa(eventos, equipa = [], ano = null) {
+  const activos = (equipa || []).filter((m) => m && m.activo !== false && String(m.nome || '').trim());
+  const lista = activos.map((m) => {
+    const res = sessoesDoParticipante(eventos, m.id || m.nome, ano, activos);
+    return {
+      id: m.id || '',
+      nome: m.nome,
+      grau: m.grau || '',
+      setor: m.setor || '',
+      apresentacoes: res.apresentacoes,
+      moderacoes: res.moderacoes,
+      total: res.todas.length,
+      horasTotal: res.horasTotal,
+    };
+  }).sort((a, b) => a.total - b.total || a.apresentacoes - b.apresentacoes || a.nome.localeCompare(b.nome, 'pt-PT'));
+  const semParticipacao = lista.filter((x) => x.total === 0).length;
+  return { lista, semParticipacao };
+}
+
+// Gera datas em série (semanal/quinzenal), saltando feriados obrigatórios e pausas.
+export function gerarDatasSerie(dataInicial, repeticoes, passoDias = 7, opcoes = {}) {
+  const n = Math.min(20, Math.max(1, Math.floor(Number(repeticoes) || 1)));
+  const passo = Math.max(1, Math.floor(Number(passoDias) || 7));
+  if (!dataIsoValida(dataInicial)) return { datas: [], avisos: ['Data inicial inválida.'] };
+  const pausas = opcoes?.pausas || [];
+  const ferExtra = opcoes?.feriadosAdicionais || [];
+  const bloqueios = opcoes?.bloqueios || [];
+  const datas = [];
+  const avisos = [];
+  const ferCache = new Map();
+  const obterFeriados = (ano) => {
+    if (!ferCache.has(ano)) ferCache.set(ano, mapaFeriados([ano], ferExtra));
+    return ferCache.get(ano);
+  };
+  let cur = deIso(dataInicial);
+  let iter = 0;
+  while (datas.length < n && iter < n * 6 + 30) {
+    const s = iso(cur);
+    const f = obterFeriados(cur.getFullYear()).get(s);
+    const emFer = f && !f.facultativo;
+    const pausado = emPausa(s, pausas);
+    if (iter === 0 || (!emFer && !pausado)) {
+      datas.push(s);
+      const bls = bloqueiosNaData(bloqueios, s, { setor: opcoes?.setor || '', area: opcoes?.area || '', nomes: opcoes?.nomes || [] });
+      if (bls.length) avisos.push(`${s}: coincide com bloqueio (${bls.map((b) => b.nome).join(', ')}).`);
+      if (iter === 0 && (emFer || pausado)) avisos.push(`${s}: data inicial coincide com feriado ou pausa.`);
+    } else if (emFer) {
+      avisos.push(`${s}: saltado (${f.nome}).`);
+    } else if (pausado) {
+      avisos.push(`${s}: saltado (período de pausa).`);
+    }
+    cur = somarDias(cur, passo);
+    iter++;
+  }
+  return { datas, avisos };
 }
 
 // --- Prontidão de preparação de uma sessão ----------------------------------
@@ -1193,4 +1297,42 @@ export function formatarPedidoTema(e, baseUrl = 'https://lspinhia.github.io/Area
     `Detalhes da sessão: ${baseUrl}#ev/${encodeURIComponent(e.id)}`,
     `Obrigado!`,
   ].filter(Boolean).join('\n');
+}
+
+export function urlPedidoTemaMailto(e, baseUrl = 'https://lspinhia.github.io/Area-C/') {
+  const assunto = `Área C — Pedido de tema: ${TIPOS[e.tipo]?.curto || e.tipo} (${e.data})`;
+  const corpo = formatarPedidoTema(e, baseUrl).replace(/\*/g, '');
+  return `mailto:?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(corpo)}`;
+}
+
+export function formatarProgramaMarkdown(eventos, titulo = 'Área C — Programa de Actividades', baseUrl = 'https://lspinhia.github.io/Area-C/') {
+  const lista = (eventos || []).filter((e) => e && e.estado !== 'cancelada').slice().sort(ordenar);
+  const linhas = [`# ${titulo}`, ''];
+  if (!lista.length) {
+    linhas.push('_Sem actividades agendadas neste período._', '');
+    linhas.push(`Calendário completo: ${baseUrl}`);
+    return linhas.join('\n') + '\n';
+  }
+  const porMes = new Map();
+  for (const e of lista) {
+    const k = String(e.data || '').slice(0, 7);
+    if (!porMes.has(k)) porMes.set(k, []);
+    porMes.get(k).push(e);
+  }
+  const escMd = (v) => String(v ?? '').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ').trim();
+  for (const [ym, evs] of porMes) {
+    const [a, m] = ym.split('-').map(Number);
+    const nome = new Intl.DateTimeFormat('pt-PT', { month: 'long', year: 'numeric' }).format(new Date(a, m - 1, 1));
+    linhas.push(`## ${nome.charAt(0).toUpperCase() + nome.slice(1)}`, '');
+    linhas.push('| Data | Hora | Tipo | Tema | Orador(es) | Sector / Área | Local | Estado |');
+    linhas.push('|---|---|---|---|---|---|---|---|');
+    for (const e of evs) {
+      const orads = (e.oradores || []).map((o) => o?.nome).filter(Boolean).join(', ') || '—';
+      const r = responsavel(e)?.valor || '—';
+      linhas.push(`| ${escMd(e.data)} | ${escMd(e.inicio)}–${escMd(e.fim)} | ${escMd(TIPOS[e.tipo]?.curto || e.tipo)} | ${escMd(e.titulo || 'Por definir')} | ${escMd(orads)} | ${escMd(r)} | ${escMd(e.local || '—')} | ${escMd(ESTADOS[e.estado] || e.estado)} |`);
+    }
+    linhas.push('');
+  }
+  linhas.push(`Calendário completo: ${baseUrl}`);
+  return linhas.join('\n') + '\n';
 }

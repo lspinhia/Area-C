@@ -3,6 +3,7 @@ import {
   TIPOS, ENFERMARIAS, AREAS, SETORES, ESTADOS, TAGS_TEMATICAS, responsavel, iso, deIso, somarDias, pad,
   resumoAlteracoes, diferencasEvento, ordenar, urlSegura, slugSector, correspondePesquisa,
   coberturaCurricular, normalizarCoi, COI_CAMPOS, formatarUrlReferencia, bloqueiosNaData,
+  prontidaoEvento, sessoesDoParticipante, equidadeEquipa,
 } from './regras.js';
 import { tituloEvento } from './ics.js';
 import { qrSvg } from './qr.js';
@@ -14,6 +15,7 @@ import {
   cor, etiquetaEstado, eDoMeuSector, textoContagemDias, estadoEmDireto, etiquetaProntidao,
   haRascunho, eventosFiltrados, eventosDoMesSemDuplicar, urlIcs, urlIcsSector, urlIcsTema, urlManual, BASE_PUBLICA,
   TIPOS_SESSAO, CHAVE_BASE, TEMAS, ESQUEMAS, FONTES, aparencia, modoEfectivo, fonteInstalada, iconeAppUrl,
+  unicosOrdenados, equipaActiva,
 } from './state.js';
 import { configGithub } from './github.js';
 
@@ -138,6 +140,24 @@ export function renderInicio() {
       </div>`
     : '';
 
+  const partPerfil = appState.meuPerfil
+    ? sessoesDoParticipante(appState.dados.eventos, appState.meuPerfil, null, appState.dados.equipa)
+    : null;
+  const proximaPerfil = partPerfil
+    ? partPerfil.todas.find((x) => x.evento.data >= hoje)
+    : null;
+  const nomePerfilExib = partPerfil?.membro?.nome || appState.meuPerfil;
+  const meuPerfilHtml = appState.meuPerfil
+    ? `<div class="meu-sector-faixa">
+        <span>${icone('user', 14)} <b>O meu perfil (${esc(nomePerfilExib)}):</b> ${proximaPerfil ? `próxima participação (${esc(proximaPerfil.papeis.join(' / '))}) em <span class="cap">${esc(fmtLonga(proximaPerfil.evento.data))}</span> (${esc(TIPOS[proximaPerfil.evento.tipo].curto)}${proximaPerfil.evento.titulo ? ' — ' + esc(proximaPerfil.evento.titulo) : ''}).` : 'sem próximas apresentações ou moderações agendadas.'}</span>
+        <div class="barra" style="margin:0">
+          ${proximaPerfil ? `<button class="btn" data-ev="${esc(proximaPerfil.evento.id)}">Ver sessão</button>` : ''}
+          <button class="btn" data-ics-perfil>${icone('calendar', 14)}O meu .ics</button>
+          <button class="btn" data-pdf-orador="${esc(nomePerfilExib)}">${icone('printer', 14)}Portefólio PDF</button>
+        </div>
+      </div>`
+    : '';
+
   main.innerHTML = `
     <div class="hero-wrap ${appState.heroCompacto ? 'compacto' : ''}">
       ${appState.heroCompacto ? '' : `
@@ -150,13 +170,14 @@ export function renderInicio() {
       </button>
     </div>
     ${destaqueHtml}
+    ${meuPerfilHtml}
     ${meuSectorHtml}
     <div class="indicadores">
       <div class="indicador"><b>${c.total - c.cancelada}</b><span>Actividades previstas em ${ano}</span></div>
       <div class="indicador"><b>${c.realizada}</b><span>Realizadas</span></div>
       <div class="indicador"><b>${c.cancelada + c.adiada}</b><span>Canceladas ou adiadas</span></div>
       <div class="indicador"><b>${c.taxa === null ? '—' : c.taxa + '%'}</b><span>Taxa de realização</span>${c.taxa !== null ? `<div class="progresso" aria-hidden="true"><div class="progresso-barra" style="width:${c.taxa}%"></div></div>` : ''}</div>
-      <div class="indicador"><b>${prox60.length ? `${prontas60}/${prox60.length}` : '—'}</b><span>Preparadas (próx. 60 dias)</span>${pctProntas !== null ? `<div class="progresso" aria-hidden="true"><div class="progresso-barra" style="width:${pctProntas}%"></div></div>` : ''}</div>
+      <div class="indicador ${prontas60 < prox60.length ? 'indicador-clicavel" data-abrir-por-preparar tabindex="0" role="button" title="Ver sessões por preparar (<100%)' : ''}"><b>${prox60.length ? `${prontas60}/${prox60.length}` : '—'}</b><span>Preparadas (próx. 60 dias)${prontas60 < prox60.length ? ' · ver' : ''}</span>${pctProntas !== null ? `<div class="progresso" aria-hidden="true"><div class="progresso-barra" style="width:${pctProntas}%"></div></div>` : ''}</div>
     </div>
     <div class="grelha">
       <section class="cartao"><h3>${tituloProx}</h3>
@@ -325,17 +346,64 @@ function vistaAgenda() {
   return html + '</div>' + legenda();
 }
 
+function vistaAno() {
+  const ano = vista.calData.getFullYear();
+  const fer = feriadosMapa();
+  const evs = eventosFiltrados().filter((e) => e.data.startsWith(`${ano}-`));
+  const porDia = new Map();
+  for (const e of evs) porDia.set(e.data, [...(porDia.get(e.data) || []), e]);
+  const hoje = hojeIso();
+  const letras = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+  let html = '<div class="cal-ano-grelha">';
+  for (let m = 0; m < 12; m++) {
+    const primeiro = new Date(ano, m, 1, 12);
+    const ultimo = new Date(ano, m + 1, 0, 12);
+    const offset = (primeiro.getDay() + 6) % 7;
+    const totalMes = evs.filter((e) => Number(e.data.slice(5, 7)) - 1 === m && e.estado !== 'cancelada').length;
+    html += `<section class="cal-ano-mes">
+      <div class="cal-ano-cab"><button type="button" class="cal-ano-titulo" data-ir-mes="${ano}-${pad(m + 1)}">${esc(nomeMes(ano, m))}</button><small class="vazio" style="font-style:normal">${totalMes}</small></div>
+      <div class="cal-ano-dias">${letras.map((l) => `<span class="cal-ano-dsem">${l}</span>`).join('')}`;
+    for (let i = 0; i < offset; i++) html += '<span class="cal-ano-dia vazio-dia"></span>';
+    for (let d = 1; d <= ultimo.getDate(); d++) {
+      const s = `${ano}-${pad(m + 1)}-${pad(d)}`;
+      const f = fer.get(s);
+      const bls = bloqueiosNaData(appState.dados.configuracao?.bloqueios, s);
+      const doDia = porDia.get(s) || [];
+      const cls = [
+        'cal-ano-dia',
+        f && !f.facultativo ? 'feriado' : '',
+        bls.some((b) => !b.ambito || b.ambito === 'todos') ? 'bloqueio' : '',
+        s === hoje ? 'hoje' : '',
+        doDia.length ? 'com-ev' : '',
+      ].filter(Boolean).join(' ');
+      const tip = [
+        f ? f.nome : '',
+        ...bls.map((b) => `Bloqueio: ${b.nome}`),
+        ...doDia.map((e) => `${e.inicio} ${tituloEvento(e)}`),
+      ].filter(Boolean).join(' · ');
+      const pts = doDia.length ? `<span class="cal-ano-pontos">${doDia.slice(0, 4).map((e) => `<i style="--c:${cor(e)}"></i>`).join('')}</span>` : '';
+      html += doDia.length
+        ? `<button type="button" class="${cls}" data-dia-ano="${s}" title="${esc(tip)}"><span>${d}</span>${pts}</button>`
+        : `<span class="${cls}" title="${esc(tip)}"><span>${d}</span></span>`;
+    }
+    html += '</div></section>';
+  }
+  return html + '</div>' + legenda();
+}
+
 export function renderCalendario() {
   const movel = window.innerWidth < 700;
   const mesValor = `${vista.calData.getFullYear()}-${pad(vista.calData.getMonth() + 1)}`;
   const titulo =
-    vista.calModo === 'mes'
-      ? fmtMes(vista.calData)
-      : (() => {
-          const i = inicioSemana(vista.calData);
-          const f = somarDias(i, 6);
-          return `${fmt(iso(i), { day: 'numeric', month: 'short' })} – ${fmt(iso(f), { day: 'numeric', month: 'short', year: 'numeric' })}`;
-        })();
+    vista.calModo === 'ano'
+      ? String(vista.calData.getFullYear())
+      : vista.calModo === 'mes'
+        ? fmtMes(vista.calData)
+        : (() => {
+            const i = inicioSemana(vista.calData);
+            const f = somarDias(i, 6);
+            return `${fmt(iso(i), { day: 'numeric', month: 'short' })} – ${fmt(iso(f), { day: 'numeric', month: 'short', year: 'numeric' })}`;
+          })();
   const chips = TIPOS_SESSAO.map(
     (t) => `<label class="chip"><input type="checkbox" data-filtro="${t}" ${vista.filtros.has(t) ? 'checked' : ''}><i class="ponto" style="--c:${TIPOS[t].cor}"></i>${esc(TIPOS[t].curto)}</label>`,
   ).join('');
@@ -350,7 +418,9 @@ export function renderCalendario() {
       <span class="espaco"></span>
       <button class="btn" data-modo="semana" aria-pressed="${vista.calModo === 'semana'}">Semana</button>
       <button class="btn" data-modo="mes" aria-pressed="${vista.calModo === 'mes'}">Mês</button>
+      <button class="btn" data-modo="ano" aria-pressed="${vista.calModo === 'ano'}">${icone('grid', 14)}Ano</button>
       <button class="btn" data-resumo-semana>${icone('message-circle', 14)}<span class="ocultar-movel">Resumo semanal</span></button>
+      <button class="btn" data-exportar-md>${icone('file-text', 14)}<span class="ocultar-movel">Markdown</span></button>
       <button class="btn" data-ics-filtro>${icone('download', 14)}.ics</button>
       <button class="btn" data-pdf>${icone('printer', 14)}PDF</button>
       ${appState.edicao ? `<button class="btn btn-primario" data-novo>${icone('plus', 14)}Nova</button>` : ''}
@@ -361,7 +431,7 @@ export function renderCalendario() {
       ${appState.meuSector ? `<button class="btn" data-cal-meu-sector aria-pressed="${vista.calResp === appState.meuSector}">Só ${esc(appState.meuSector)}</button>` : ''}
       <label class="ocultar-movel">Sector/Área <select data-campo-vista="calResp">${opcoesResp.map((v) => `<option value="${v}" ${vista.calResp === v ? 'selected' : ''}>${v || 'Todos'}</option>`).join('')}</select></label>
     </div>
-    ${vista.calModo === 'mes' ? vistaMes(movel) : movel ? vistaAgenda() : vistaSemana()}
+    ${vista.calModo === 'ano' ? vistaAno() : vista.calModo === 'mes' ? vistaMes(movel) : movel ? vistaAgenda() : vistaSemana()}
   `;
 }
 
@@ -372,12 +442,32 @@ export function renderTipo(tipo) {
   const doAno = vista.resp.size ? doAnoTodos.filter((e) => vista.resp.has(responsavel(e)?.bruto)) : doAnoTodos;
   const c = contagem(doAno);
   const q = vista.pesquisa.trim();
+  const hoje = hojeIso();
   const lista = doAno.filter(
     (e) =>
       (!vista.estado || e.estado === vista.estado) &&
       (!vista.tag || (e.tags || []).includes(vista.tag)) &&
+      (!vista.soPorPreparar || (e.estado !== 'cancelada' && e.estado !== 'realizada' && e.data >= hoje && prontidaoEvento(e).pct < 100)) &&
       (!q || correspondePesquisa(e, q)),
   );
+  const mult = vista.ordenarDir === 'desc' ? -1 : 1;
+  lista.sort((a, b) => {
+    const col = vista.ordenarCol || 'data';
+    if (col === 'titulo') return mult * String(a.titulo || '').localeCompare(String(b.titulo || ''), 'pt-PT') || ordenar(a, b);
+    if (col === 'orador') return mult * oradoresTexto(a).localeCompare(oradoresTexto(b), 'pt-PT') || ordenar(a, b);
+    if (col === 'resp') {
+      const ra = tipo === 'externa' ? a.patrocinador || '' : respTexto(a);
+      const rb = tipo === 'externa' ? b.patrocinador || '' : respTexto(b);
+      return mult * ra.localeCompare(rb, 'pt-PT') || ordenar(a, b);
+    }
+    if (col === 'estado') return mult * String(ESTADOS[a.estado] || a.estado).localeCompare(String(ESTADOS[b.estado] || b.estado), 'pt-PT') || ordenar(a, b);
+    return mult * ordenar(a, b);
+  });
+  const thOrd = (col, rotulo, cls = '') => {
+    const activa = (vista.ordenarCol || 'data') === col;
+    const seta = activa ? (vista.ordenarDir === 'desc' ? ' ▼' : ' ▲') : '';
+    return `<th class="${cls}"><button type="button" class="ord-btn ${activa ? 'activa' : ''}" data-ordenar="${col}">${esc(rotulo)}${seta}</button></th>`;
+  };
   const mobileSwitcher = `<div class="mobile-tipo-nav" role="tablist" aria-label="Tipos de sessão">${TIPOS_SESSAO.map(
     (k) => `<a href="#${k}" role="tab" aria-selected="${k === tipo}" class="${k === tipo ? 'sel' : ''}"><i class="ponto" style="--c:${TIPOS[k].cor}"></i>${esc(TIPOS[k].curto)}</a>`,
   ).join('')}</div>`;
@@ -427,10 +517,14 @@ export function renderTipo(tipo) {
       <label>Ano <select data-campo-vista="ano">${anos().map((a) => `<option ${a === vista.ano ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
       <label>Estado <select data-campo-vista="estado"><option value="">Todos</option>${Object.entries(ESTADOS).map(([k, v]) => `<option value="${k}" ${k === vista.estado ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <label class="ocultar-movel">Área temática <select data-campo-vista="tag"><option value="">Todas</option>${TAGS_TEMATICAS.map((tg) => `<option value="${esc(tg)}" ${tg === vista.tag ? 'selected' : ''}>${esc(tg)}</option>`).join('')}</select></label>
+      <button type="button" class="btn" data-toggle-por-preparar aria-pressed="${vista.soPorPreparar}">${icone('filter', 14)}Por preparar</button>
       <input type="search" placeholder="Pesquisar tema, orador…" value="${esc(vista.pesquisa)}" data-campo-vista="pesquisa" aria-label="Pesquisar">
     </div>
     <div class="cartao tabela-envolvente">
-      ${lista.length ? `<table><thead><tr><th>Data</th><th>Hora</th><th>Tema</th>${tipo !== 'visita' ? '<th>Orador(es)</th>' : ''}${colExtra.map((h, i) => `<th class="${tipo !== 'externa' && tipo !== 'visita' && !responsavel({ tipo }) && i === 0 ? 'ocultar-movel' : responsavel({ tipo }) && i === 1 ? 'ocultar-movel' : ''}">${h}</th>`).join('')}<th>Estado</th>${appState.edicao ? '<th></th>' : ''}</tr></thead><tbody>
+      ${lista.length ? `<table><thead><tr>${thOrd('data', 'Data')}<th>Hora</th>${thOrd('titulo', 'Tema')}${tipo !== 'visita' ? thOrd('orador', 'Orador(es)') : ''}${colExtra.map((h, i) => {
+        const cls = tipo !== 'externa' && tipo !== 'visita' && !responsavel({ tipo }) && i === 0 ? 'ocultar-movel' : responsavel({ tipo }) && i === 1 ? 'ocultar-movel' : '';
+        return i === 0 && (tipo === 'externa' || tipo === 'visita' || responsavel({ tipo })) ? thOrd('resp', h, cls) : `<th class="${cls}">${h}</th>`;
+      }).join('')}${thOrd('estado', 'Estado')}${appState.edicao ? '<th></th>' : ''}</tr></thead><tbody>
         ${lista.map((e) => `<tr class="clicavel" data-ev="${esc(e.id)}" tabindex="0" role="button" style="${estiloResp(e)}">
           <td style="white-space:nowrap">${esc(fmtCurta(e.data))}</td>
           <td>${esc(e.inicio)}</td>
@@ -625,6 +719,7 @@ export function renderEstatisticas() {
         <label>Ano <select data-campo-vista="anoEstat">${anos().map((a) => `<option ${a === ano ? 'selected' : ''}>${a}</option>`).join('')}</select></label>
         <button class="btn btn-primario" data-relatorio-anual="${ano}">${icone('printer', 14)}Relatório Anual (PDF)</button>
         <button class="btn" data-csv>${icone('download', 14)}Excel (CSV)</button>
+        <button class="btn" data-exportar-md>${icone('file-text', 14)}Markdown</button>
         <button class="btn" data-pdf-orador-escolher>${icone('users', 14)}Por orador (PDF)</button>
         <button class="btn" data-pdf>${icone('calendar', 14)}Lista/Calendário (PDF)</button>
       </div>
@@ -660,6 +755,15 @@ export function renderEstatisticas() {
       <section class="cartao"><h3>Sessões mensais por área responsável</h3>${barrasH(areas, 'area')}</section>
       <section class="cartao"><h3>Sessões do CAML por área responsável</h3>${barrasH(areasCaml, 'caml')}</section>
       <section class="cartao"><h3>Visitas clínicas realizadas por enfermaria</h3>${barrasH(visitas, 'visita')}</section>
+      ${(() => {
+        const eq = equidadeEquipa(doAno, appState.dados.equipa, ano);
+        if (!eq.lista.length) return '';
+        const maxEq = Math.max(1, ...eq.lista.map((x) => x.total));
+        return `<section class="cartao" style="grid-column:1/-1"><h3>Equidade da equipa (${eq.lista.length} membro(s) activo(s))</h3>
+          <p style="margin-top:0;color:var(--suave);font-size:.85rem">${eq.semParticipacao ? `${eq.semParticipacao} membro(s) activo(s) ainda sem apresentações nem moderações em ${ano}.` : `Todos os membros activos têm pelo menos uma participação em ${ano}.`} Ordenado de menor para maior carga.</p>
+          ${eq.lista.map((x) => `<button type="button" class="barra-h clicavel" data-estat-filtro="orador" data-estat-valor="${esc(x.nome)}"><span>${esc(x.nome)}${x.setor ? ` <small class="vazio" style="font-style:normal">(${esc(x.setor)})</small>` : ''}${x.total === 0 ? ' <span class="eq-zero">0</span>' : ''}</span><span class="trilho"><span class="enchimento" style="display:block;width:${(100 * x.total) / maxEq}%"></span></span><span title="${x.apresentacoes} orador · ${x.moderacoes} moderador">${x.total}</span></button>`).join('')}
+        </section>`;
+      })()}
     </div>`;
 }
 
@@ -848,6 +952,10 @@ function htmlDefAparencia() {
 }
 
 function htmlDefSector() {
+  const nomesPerfil = unicosOrdenados([
+    ...equipaActiva().map((m) => m.nome),
+    ...appState.dados.eventos.flatMap((e) => [...(e.oradores || []).map((o) => o?.nome), e.moderador]),
+  ]);
   const sectorIcsHtml = appState.meuSector
     ? `<div class="meu-sector-faixa" style="margin:10px 0 0">
          <span>Calendário dedicado (<b>${esc(appState.meuSector)}</b> + Sessões Externas e Mensais):<br><code style="font-size:.8rem">${esc(urlIcsSector(appState.meuSector))}</code></span>
@@ -858,7 +966,14 @@ function htmlDefSector() {
        </div>`
     : '';
   return `
-    <section class="cartao"><h3>O meu sector</h3>
+    <section class="cartao"><h3>O meu perfil (orador / moderador)</h3>
+      <p class="vazio" style="margin-top:0">Mostra no Início a sua próxima apresentação ou moderação e permite exportar o seu calendário <code>.ics</code> e Portefólio PDF num clique.</p>
+      <div class="barra" style="margin-bottom:0">
+        <label style="flex:1;min-width:220px">Nome<br><select data-meu-perfil style="width:100%"><option value="">— Nenhum seleccionado —</option>${nomesPerfil.map((n) => `<option value="${esc(n)}" ${n === appState.meuPerfil ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+        ${appState.meuPerfil ? `<button type="button" class="btn" data-ics-perfil>${icone('calendar', 14)}O meu .ics</button><button type="button" class="btn" data-pdf-orador="${esc(appState.meuPerfil)}">${icone('printer', 14)}Portefólio PDF</button>` : ''}
+      </div>
+    </section>
+    <section class="cartao" style="margin-top:16px"><h3>O meu sector</h3>
       <p class="vazio" style="margin-top:0">Destaca as sessões do seu sector no calendário, mostra a próxima sessão no Início e disponibiliza um calendário .ics personalizado.</p>
       ${grupoOpcoes('Sector preferido', 'def-meu-sector', [['', '<b>Nenhum</b><small>Ver todos por igual</small>'], ...SETORES.filter((s) => s !== 'Outro').map((s) => [s, `<b>${esc(s)}</b>`])], appState.meuSector)}
       ${sectorIcsHtml}
@@ -969,7 +1084,7 @@ export function renderAcerca(versaoApp, dataVersao) {
 export function renderDefinicoes() {
   const abas = [
     ['aparencia', 'Aparência'],
-    ['sector', 'O meu sector'],
+    ['sector', 'O meu perfil e sector'],
     ['calendarios', 'Calendários (.ics)'],
     ['ferramentas', 'Dados e ferramentas'],
   ];

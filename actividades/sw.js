@@ -1,7 +1,7 @@
 // Service worker: funcionamento sem rede. Ficheiros estáticos em cache primeiro
 // (com actualização em segundo plano); dados e calendários: rede primeiro.
 // O domínio lspinhia.github.io é partilhado com outras aplicações: só se mexe nas caches «actividades-…».
-const VERSAO = '2.1.1';
+const VERSAO = '2.2.0';
 const CACHE = `actividades-${VERSAO}`;
 const BASE = [
   './', 'index.html', 'css/estilos.css',
@@ -12,7 +12,19 @@ const BASE = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(BASE)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE).then(async (c) => {
+      await c.addAll(BASE);
+      try {
+        const r = await fetch('data/index.json', { cache: 'no-cache' });
+        if (r.ok) {
+          const idx = await r.json();
+          const anosPaths = Object.values(idx?.ficheiros?.anos || {}).map((p) => `data/${p}`);
+          if (anosPaths.length) await c.addAll(anosPaths);
+        }
+      } catch { /* sem rede ou partições indisponíveis */ }
+    }).then(() => self.skipWaiting()),
+  );
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(
@@ -33,7 +45,7 @@ self.addEventListener('fetch', (e) => {
           caches.open(CACHE).then((c) => c.put(cacheKey, copia));
         }
         return r;
-      }).catch(() => caches.match(cacheKey)),
+      }).catch(() => caches.match(cacheKey).then((r) => r || Response.error())),
     );
     return;
   }

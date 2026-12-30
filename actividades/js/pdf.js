@@ -110,7 +110,7 @@ export function construirImpressao({ ano, meses, tipos, canceladas }) {
   const legenda = `<div class="leg-imp">${TIPOS_SESSAO.filter((t) => tipos.includes(t)).map((t) => `<span><i class="pt" style="background:${TIPOS[t].cor}"></i>${esc(TIPOS[t].nome)}</span>`).join('')}
     <span><b class="es realizada">✔</b> Realizada</span><span><b class="es planeada">○</b> Planeada</span><span><b class="es adiada">↷</b> Adiada</span><span><b class="es cancelada">✖</b> Cancelada</span><span>⚑ Feriado</span></div>`;
   const sub = `Meses: ${mesesTxt} · Tipos: ${tiposTxt} · ${evs.length} sessões · Emitido em ${new Intl.DateTimeFormat('pt-PT', { dateStyle: 'long' }).format(new Date())}`;
-  return `<div class="imp-paisagem">${htmlCabImpressao(`Actividades Formativas e Científicas — ${ano}`, sub)}${legenda}${corpo || '<p class="v">Sem sessões para os critérios escolhidos.</p>'}</div>`;
+  return `<div class="imp-paisagem">${htmlCabImpressao(`Área C — Actividades Formativas e Científicas (${ano})`, sub)}${legenda}${corpo || '<p class="v">Sem sessões para os critérios escolhidos.</p>'}</div>`;
 }
 
 export function construirCalendarioImpressao({ ano, meses, tipos, canceladas }) {
@@ -149,7 +149,7 @@ export function construirCalendarioImpressao({ ano, meses, tipos, canceladas }) 
 }
 
 export function construirResumoOrador({ nome, ano }) {
-  const { todas, apresentacoes, moderacoes, grau, membro, dominios } = sessoesDoParticipante(appState.dados.eventos, nome, ano || null, appState.dados.equipa);
+  const { todas, apresentacoes, moderacoes, grau, membro, dominios, etiquetasFormato, horasTotal, horasRealizadas } = sessoesDoParticipante(appState.dados.eventos, nome, ano || null, appState.dados.equipa);
   const realizadas = todas.filter((x) => x.evento.estado === 'realizada').length;
   const periodo = ano ? `Ano ${ano}` : 'Todos os anos';
   const hojeTxt = new Intl.DateTimeFormat('pt-PT', { dateStyle: 'long' }).format(new Date());
@@ -168,16 +168,18 @@ export function construirResumoOrador({ nome, ano }) {
       <td class="s"><span class="es ${e.estado}">${SIMB_ESTADO[e.estado] || ''}</span> ${esc(ESTADOS[e.estado])}</td>
     </tr>`)
     .join('');
-  return `<div class="imp-retrato">${htmlCabImpressao('Portefólio / Declaração de Actividades Formativas e Científicas', `${nome}${grau ? ` · ${grau}` : ''}${metaExtra ? ` · ${metaExtra}` : ''} · ${periodo}`)}
-    <div class="resumo-kpis resumo-kpis-5">
+  return `<div class="imp-retrato">${htmlCabImpressao('Área C — Portefólio de Actividades Formativas e Científicas', `${nome}${grau ? ` · ${grau}` : ''}${metaExtra ? ` · ${metaExtra}` : ''} · ${periodo}`)}
+    <div class="resumo-kpis resumo-kpis-6">
       <div class="resumo-kpi"><b>${todas.length}</b><span>Participações</span></div>
       <div class="resumo-kpi"><b>${apresentacoes}</b><span>Como orador</span></div>
       <div class="resumo-kpi"><b>${moderacoes}</b><span>Como moderador</span></div>
       <div class="resumo-kpi"><b>${realizadas}</b><span>Realizadas</span></div>
-      <div class="resumo-kpi"><b>${dominios.length}</b><span>Domínios cobertos</span></div>
+      <div class="resumo-kpi"><b>${horasRealizadas}h</b><span>Horas real. (${horasTotal}h)</span></div>
+      <div class="resumo-kpi"><b>${dominios.length}/13</b><span>Domínios MI</span></div>
     </div>
     ${porTipo.length ? `<p style="font-size:8.4pt;margin:0 0 6px"><b>Distribuição por tipo:</b> ${porTipo.map(([t, n]) => `${esc(TIPOS[t].curto)} (${n})`).join(' · ')}</p>` : ''}
-    ${dominios.length ? `<p style="font-size:8.4pt;margin:0 0 8px"><b>Domínios temáticos abordados:</b> ${dominios.map((d) => `${esc(d.tag)} (${d.count})`).join(' · ')}</p>` : ''}
+    ${dominios.length ? `<p style="font-size:8.4pt;margin:0 0 6px"><b>Domínios curriculares de MI abordados:</b> ${dominios.map((d) => `${esc(d.tag)} (${d.count})`).join(' · ')}</p>` : ''}
+    ${etiquetasFormato.length ? `<p style="font-size:8.4pt;margin:0 0 8px"><b>Formatos / outras etiquetas:</b> ${etiquetasFormato.map((d) => `${esc(d.tag)} (${d.count})`).join(' · ')}</p>` : ''}
     ${todas.length ? `<table><thead><tr><th>Data</th><th>Hora</th><th>Tipo</th><th>Tema</th><th>Papel</th><th>Estado</th></tr></thead><tbody>${linhas}</tbody></table>` : '<p class="v">Sem participações registadas para este período.</p>'}
     <div class="resumo-declaracao">
       <p>Este portefólio lista as participações formativas e científicas registadas no programa oficial da Área C do Serviço de Medicina Interna (ULS Santa Maria), podendo ser utilizado para instrução curricular ou avaliação de internato. <b>Não contém dados clínicos de doentes.</b></p>
@@ -192,7 +194,7 @@ export function construirCartazEvento(e) {
   return `<div class="imp-retrato"><section class="cartaz-imp" style="--c:${cor(e)}">
     <div class="cartaz-topo">
       <img src="${esc(iconeAppUrl())}" alt="" width="56" height="56">
-      <div style="text-align:left"><strong>Serviço de Medicina Interna · Área C</strong><br><span style="color:#555;font-size:10pt">ULS Santa Maria · Actividades Formativas e Científicas</span></div>
+      <div style="text-align:left"><strong>Área C — Actividades Formativas e Científicas</strong><br><span style="color:#555;font-size:10pt">Serviço de Medicina Interna · ULS Santa Maria</span></div>
     </div>
     <div class="cartaz-tipo">${esc(TIPOS[e.tipo].nome)}${r?.valor ? ` · ${esc(r.valor)}` : ''}</div>
     <div class="cartaz-data">${esc(fmtDiaMes(e.data))}</div>
@@ -237,7 +239,7 @@ export function gerarRelatorioAnualPdf(ano) {
   const topOradores = [...oradores].sort((a, b) => b[1] - a[1]).slice(0, 12);
   const topTags = [...tags].sort((a, b) => b[1] - a[1]).slice(0, 12);
   const patLista = [...patrocinadores.entries()].sort((a, b) => b[1].total - a[1].total);
-  const html = `<div class="imp-retrato">${htmlCabImpressao(`Relatório Anual de Actividades — ${ano}`, `Medicina Interna, Área C · ULS Santa Maria · Emitido em ${hojeTxt}`)}
+  const html = `<div class="imp-retrato">${htmlCabImpressao(`Área C — Relatório Anual de Actividades (${ano})`, `Medicina Interna, Área C · ULS Santa Maria · Emitido em ${hojeTxt}`)}
     <div class="resumo-kpis">
       <div class="resumo-kpi"><b>${tot.total - tot.cancelada}</b><span>Previstas (activas)</span></div>
       <div class="resumo-kpi"><b>${tot.realizada}</b><span>Realizadas</span></div>

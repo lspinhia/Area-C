@@ -124,6 +124,9 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px; outline: none; }
 .btn-primario { background: var(--primaria); border-color: var(--primaria); color: var(--cartao); }
 .btn-perigo { color: var(--perigo); border-color: currentColor; }
 .btn-claro { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.4); }
+.btn-claro:hover { background: rgba(255,255,255,.24); border-color: rgba(255,255,255,.82); }
+.btn-claro:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.so-movel { display: none; }
 .btn[aria-pressed="true"] { background: var(--primaria-clara); border-color: var(--primaria); }
 .barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
 .barra .espaco { flex: 1; }
@@ -259,6 +262,7 @@ code { background: var(--fundo-interno); padding: 1px 5px; border-radius: 4px; f
   .mes .evento-chip { font-size: 0; padding: 0; height: 7px; border-left-width: 0; background: var(--c); border-radius: 3px; }
   .mes .nome-feriado { display: none; }
   .ocultar-movel { display: none; }
+  .so-movel { display: inline-flex; }
 }
 
 @media print {
@@ -867,8 +871,43 @@ button.lacuna-pill:hover { filter: brightness(.95); }
 .pr-caixa { background: var(--primaria-clara); border: 1px solid color-mix(in srgb, var(--primaria) 35%, var(--linha)); border-radius: 8px; padding: 10px 12px; margin-top: 8px; font-size: .88rem; }
 @media print {
   #impressao .resumo-kpis-5 { grid-template-columns: repeat(5, 1fr); }
+  #impressao .resumo-kpis-6 { grid-template-columns: repeat(6, 1fr); }
   #impressao .rel-duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; break-inside: avoid; }
   #impressao .resumo-declaracao { margin-top: 16px; padding-top: 10px; border-top: 1px solid #c8d3e0; font-size: 8.6pt; color: #333; break-inside: avoid; }
   #impressao .resumo-assinatura { display: flex; justify-content: space-between; margin-top: 22px; font-size: 8.2pt; color: #444; border-top: 1px dashed #99a3b2; padding-top: 6px; }
   #impressao td.num, #impressao th.num { text-align: right; font-variant-numeric: tabular-nums; }
 }
+
+/* --- Melhorias 2.2.0: Ordenação, Vista Anual, Equidade, Membros Inactivos e Por Preparar --- */
+.ord-btn {
+  display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0;
+  color: inherit; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.ord-btn:hover, .ord-btn.activa { color: var(--primaria); }
+.indicador-clicavel { cursor: pointer; }
+.indicador-clicavel:hover { border-color: var(--primaria); background: var(--primaria-clara); }
+.cal-ano-grelha { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.cal-ano-mes { background: var(--cartao); border: 1px solid var(--linha); border-radius: var(--raio); padding: 10px; box-shadow: var(--sombra); }
+.cal-ano-cab { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.cal-ano-titulo { background: none; border: 0; padding: 0; font: inherit; font-weight: 700; color: var(--primaria); cursor: pointer; text-transform: capitalize; font-size: .95rem; }
+.cal-ano-titulo:hover { text-decoration: underline; }
+.cal-ano-dias { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; font-size: .72rem; text-align: center; }
+.cal-ano-dsem { color: var(--suave); font-weight: 600; font-size: .65rem; padding-bottom: 2px; }
+.cal-ano-dia {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 28px; border-radius: 5px; border: 1px solid transparent; padding: 2px 0;
+  background: transparent; color: var(--texto); font: inherit; font-size: .72rem; font-variant-numeric: tabular-nums;
+}
+.cal-ano-dia.vazio-dia { pointer-events: none; }
+.cal-ano-dia.feriado { background: var(--fundo-interno); color: var(--suave); }
+.cal-ano-dia.bloqueio { background: color-mix(in srgb, var(--aviso-fundo) 70%, var(--cartao)); }
+.cal-ano-dia.hoje { border-color: var(--primaria); font-weight: 800; }
+.cal-ano-dia.com-ev { cursor: pointer; }
+.cal-ano-dia.com-ev:hover { background: var(--primaria-clara); }
+.cal-ano-pontos { display: flex; gap: 2px; justify-content: center; flex-wrap: wrap; margin-top: 1px; }
+.cal-ano-pontos i { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--c); }
+.membro-inactivo { opacity: .6; }
+.membro-inactivo b { text-decoration: line-through; }
+.eq-zero { background: var(--aviso-fundo); color: var(--aviso); font-size: .72rem; font-weight: 700; padding: 1px 6px; border-radius: 999px; }
+.md-preview { width: 100%; min-height: 280px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: .8rem; line-height: 1.4; }
+.serie-detalhe summary { cursor: pointer; font-weight: 600; color: var(--primaria); font-size: .88rem; }

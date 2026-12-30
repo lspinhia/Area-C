@@ -128,7 +128,8 @@ try {
   await page.keyboard.press('/');
   await page.fill('#paleta-q', 'sessao');
   await page.waitForSelector('.paleta-item');
-  await page.keyboard.press('Escape');
+  await page.locator('#dialogo .fechar').click();
+  await page.waitForSelector('#dialogo:not([open])', { state: 'attached' });
 
   // Modo de edição: activar, edição rápida, desfazer e sair
   await page.goto(`${baseUrl}#definicoes/ferramentas`, { waitUntil: 'networkidle' });
